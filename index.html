@@ -197,8 +197,16 @@ tr.total td{font-weight:700;background:#f6f8f4;border-top:2px solid #1c2520}
     <li style="margin-bottom:8px">✅ <b>Export to Excel</b> whenever you need a spreadsheet</li>
   </ul>
   <div class="alert green" style="font-weight:500">🔒 <b>Private:</b> your data stays on this phone. Nothing is uploaded. Download a backup now and then from <b>Settings &amp; Backup</b>.</div>
-  <div class="hint" style="font-size:14px;margin-top:10px"><b>Getting started:</b> 1) In Settings, enter your cash in IBKR and capital. 2) Tap <b>+ Option / Stock</b> to log a trade. 3) Tap <b>+ Income</b> for dividends and interest.</div>
+  <div class="hint" style="font-size:14px;margin-top:10px"><b>Getting started:</b> 1) In Settings, enter your cash in IBKR and capital. 2) Tap <b>+ Option / Stock</b> to log a trade. 3) Tap <b>+ Income</b> for dividends and interest. Already tracking in Google Sheets? Import it from <b>Settings &amp; Backup</b>.</div>
   <div class="mfoot" style="flex-wrap:wrap"><button class="btn" onclick="closeWelcome(true)">Try with sample data</button><button class="btn pri" onclick="closeWelcome(false)">Start fresh</button></div>
+</div></div>
+<div class="ov" id="ovMatch"><div class="modal" style="max-width:720px">
+  <h2>Match your columns</h2><div id="matchBody"></div>
+  <div class="mfoot"><button class="btn" onclick="closeOv('ovMatch')">Cancel</button><button class="btn pri" id="matchGo" onclick="applyMatch()">Preview import →</button></div>
+</div></div>
+<div class="ov" id="ovImport"><div class="modal" style="max-width:720px">
+  <h2>Import trades</h2><div id="impBody"></div>
+  <div class="mfoot" style="flex-wrap:wrap"><button class="btn" onclick="closeOv('ovImport')">Cancel</button><button class="btn danger" onclick="doImport(true)">Replace all</button><button class="btn pri" id="impAdd" onclick="doImport(false)">Add</button></div>
 </div></div>
 <datalist id="tickList"></datalist>
 <input type="file" id="fileIn" accept=".json,.xlsx,.xls,.csv" style="display:none">
@@ -774,7 +782,7 @@ function vSettings(){
     <p class="hint">Excel export has 9 sheets: Trades, Income, Monthly, Yearly History, Capital Log, Coverage, By Ticker, Holdings, Realised Gains — opens in Excel, Numbers or Google Sheets (File → Import).</p>
     <div class="toolbar"><button class="btn pri" onclick="exportExcel()">⬇ Export to Excel (.xlsx)</button><button class="btn" onclick="exportCSV()">⬇ Trades CSV</button></div>
     <p class="hint">Data is stored in this browser on this device only. Download a backup regularly, and restore it on another device.</p>
-    <div class="toolbar"><button class="btn" onclick="backup()">⬇ Backup (.json)</button><button class="btn" onclick="document.getElementById('fileIn').click()">⬆ Restore / import (.json or exported .xlsx)</button></div>
+    <div class="toolbar"><button class="btn" onclick="backup()">⬇ Backup (.json)</button><button class="btn" onclick="document.getElementById('fileIn').click()">⬆ Import from Google Sheets / Excel / backup</button></div>
     <div class="toolbar"><button class="btn" onclick="loadSample()">Load sample data</button><button class="btn danger" onclick="wipe()">Clear all data</button></div>
   </div>${capLogCard()}</div>`;
 }
@@ -906,25 +914,145 @@ function exportCSV(){
   dl(`Options-Trades-${stamp()}.csv`,[h.map(q).join(',')].concat(rows.map(r=>h.map(k=>q(r[k])).join(','))).join('\n'),'text/csv');
 }
 function backup(){dl(`Value-Investor-Tracker-Backup-${stamp()}.json`,JSON.stringify(S,null,1),'application/json');}
+/* ===== IMPORT (backup JSON, this app's Excel export, or your own Google Sheet / Excel) ===== */
+const normH=h=>String(h||'').toLowerCase().replace(/\s+/g,' ').replace(/[^a-z0-9 ]/g,'').trim();
+function pickCol(hdr,tests){for(const t of tests){const i=hdr.findIndex(h=>t.test(h));if(i>=0)return i;}return -1;}
+function toISO(v){
+  if(v===''||v==null)return'';
+  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}
+  const s=String(v).trim();
+  if(/^\d{4}-\d{1,2}-\d{1,2}/.test(s)){const[y,m,d]=s.slice(0,10).split('-');return `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}
+  const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m){let y=+m[3];if(y<100)y+=2000;let mo=+m[1],d=+m[2];if(S.set.dateFmt==='dmy'||mo>12){[mo,d]=[d,mo];}if(mo>12)return'';return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+  const t=Date.parse(s);return isNaN(t)?'':toISO(new Date(t));
+}
+const num=v=>{if(typeof v==='number')return v;const s=String(v??'').replace(/[$,\sS]/g,'').replace(/^\((.*)\)$/,'-$1');const x=parseFloat(s);return isFinite(x)?x:0;};
+function normType(v){const s=String(v||'').toLowerCase();
+  if(/sell/.test(s)&&/put/.test(s))return'Sell Put';if(/sell/.test(s)&&/call/.test(s))return'Sell Call';
+  if(/buy/.test(s)&&/put/.test(s))return'Buy Put';if(/buy/.test(s)&&/call/.test(s))return'Buy Call';
+  if(/buy/.test(s)&&/(stock|share)/.test(s))return'Buy Stock';if(/sell/.test(s)&&/(stock|share)/.test(s))return'Sell Stock';
+  if(/^(sp|short put|csp|put)$/.test(s.trim()))return'Sell Put';if(/^(sc|short call|cc|covered call|call)$/.test(s.trim()))return'Sell Call';
+  return'';}
+function normStatus(v,type,expiry){const s=String(v||'').toLowerCase();
+  if(/Stock/.test(type))return type==='Buy Stock'?'Bought':'Sold';
+  if(/assign|exercis|called/.test(s))return'Assigned';if(/expir|worthless/.test(s))return'Expired';
+  if(/roll/.test(s))return'Rolled';if(/clos|bought back|btc/.test(s))return'Closed';if(/open|active/.test(s))return'Open';
+  return expiry&&expiry<today()?'Expired':'Open';}
+function parseWorkbook(wb,MAP){
+  const out={trades:[],income:[],cap:[],sheets:[],skipped:0};
+  // 1) This app's own export
+  if(wb.Sheets.Trades&&XLSX.utils.sheet_to_json(wb.Sheets.Trades,{header:1})[0]?.includes('Option Type')&&wb.Sheets['Monthly']){
+    out.own=true;
+  }
+  for(const name of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+    if(name==='Income'&&out.own){const h=rows[0].map(normH);rows.slice(1).forEach(r=>{const d=toISO(r[h.indexOf('date')]);if(d)out.income.push({id:uid(),date:d,type:r[h.indexOf('type')]||'Other',ticker:String(r[h.indexOf('ticker')]||'').toUpperCase(),amt:num(r[h.indexOf('amount usd')]),notes:r[h.indexOf('notes')]||''});});continue;}
+    if(name==='Capital Log'&&out.own){rows.slice(1).forEach(r=>{const d=toISO(r[0]);if(d)out.cap.push({id:uid(),date:d,amt:num(r[1]),notes:r[3]||''});});continue;}
+    // find header row within first 10 rows
+    let hi=-1,cols=null;
+    for(let i=0;i<Math.min(10,rows.length);i++){
+      const h=rows[i].map(normH);
+      const c={date:pickCol(h,[/^date$/,/trade date/,/^date /]),ticker:pickCol(h,[/^ticker$/,/symbol/,/^stock$/]),type:pickCol(h,[/option type/,/^type$/,/^action$/]),
+        strike:pickCol(h,[/strike/,/^price$/]),expiry:pickCol(h,[/expir/]),premium:pickCol(h,[/^premium/,/premium per/]),qty:pickCol(h,[/no of options/,/contract/,/^qty$/,/quantity/,/^no of/]),
+        status:pickCol(h,[/^status$/]),fees:pickCol(h,[/fee/,/commission/]),pos:pickCol(h,[/stocks? position/]),close:pickCol(h,[/close date/]),bb:pickCol(h,[/buy ?back/]),notes:pickCol(h,[/^notes?$/])};
+      if(!MAP&&c.date>=0&&c.ticker>=0&&c.type>=0&&c.strike>=0){hi=i;cols=c;break;}
+    }
+    if(MAP&&MAP.sheets.includes(name)){hi=MAP.hi;cols=MAP.cols;}
+    else if(MAP&&MAP.only){continue;}
+    if(hi<0){out.sheets.push({name,found:0,note:'no trade table found'});continue;}
+    let found=0;
+    for(const r of rows.slice(hi+1)){
+      const date=toISO(r[cols.date]), tk=String(r[cols.ticker]||'').trim().toUpperCase(), type=cols.type>=0?(normType(r[cols.type])||(MAP&&MAP.defType)||''):((MAP&&MAP.defType)||'Sell Put');
+      if(!date||!tk||!type||!/^[A-Z0-9.\-]{1,10}$/.test(tk)){if(date||tk)out.skipped++;continue;}
+      const expiry=cols.expiry>=0?toISO(r[cols.expiry]):'';
+      let qty=Math.abs(num(r[cols.qty]));
+      if(/Stock/.test(type)){const pos=cols.pos>=0?Math.abs(num(r[cols.pos])):0;qty=pos&&pos>=qty?(qty&&pos%qty===0&&pos/qty===100?pos:Math.max(pos,qty)):(qty<100?qty*100:qty);}
+      if(!/Stock/.test(type)&&(!expiry||!num(r[cols.strike]))){out.skipped++;continue;}
+      const status=normStatus(cols.status>=0?r[cols.status]:'',type,expiry);
+      out.trades.push({id:uid(),ts:Date.now(),date,ticker:tk,company:'',type,strike:num(r[cols.strike]),expiry:/Stock/.test(type)?'':expiry,
+        premium:cols.premium>=0?num(r[cols.premium]):0,qty:qty||1,fees:cols.fees>=0?num(r[cols.fees]):0,status,
+        closeDate:cols.close>=0?toISO(r[cols.close]):(status==='Assigned'?expiry:''),closePrice:cols.bb>=0?num(r[cols.bb]):0,notes:cols.notes>=0?String(r[cols.notes]||''):''});
+      found++;
+    }
+    out.sheets.push({name,found});
+  }
+  return out;
+}
+const tradeKey=t=>[t.date,t.ticker,t.type,n(t.strike),t.expiry||'',n(t.premium),n(t.qty)].join('|');
+let PENDING=null;
+function showImport(res,fname){
+  PENDING=res;
+  const have=new Set(S.trades.map(tradeKey));
+  const dup=res.trades.filter(t=>have.has(tradeKey(t))).length;
+  const ds=res.trades.map(t=>t.date).sort();
+  const byT={};res.trades.forEach(t=>byT[t.ticker]=(byT[t.ticker]||0)+1);
+  const sample=res.trades.slice().sort((a,b)=>dnum(a.date)-dnum(b.date)).slice(0,6);
+  $('impBody').innerHTML=`<p><b>${esc(fname)}</b></p>
+   <div class="g4" style="margin-bottom:10px">${kpi('Trades found',res.trades.length)}${kpi('Tickers',Object.keys(byT).length)}${kpi('From',ds[0]?fd(ds[0]):'—')}${kpi('To',ds.length?fd(ds[ds.length-1]):'—')}</div>
+   ${res.income.length||res.cap.length?`<p class="hint">Also ${res.income.length} income rows and ${res.cap.length} capital entries.</p>`:''}
+   <p class="hint">Tabs read: ${res.sheets.map(x=>`${esc(x.name)} (${x.found}${x.note?' – '+x.note:''})`).join(' · ')}${res.skipped?` · ${res.skipped} summary/blank rows ignored`:''}</p>
+   ${dup?`<div class="alert amber">${dup} of these trades are already in the app. "Add" will skip them.</div>`:''}
+   <div class="toolbar" style="margin:8px 0 4px"><span class="hint"><b>Check the first few rows look right</b> (especially dates).</span><span class="sp"></span><button class="btn sm" onclick="MS={sheet:'',hi:0};openMatch()">Not right? Match columns</button></div>
+   <div class="tablewrap" style="max-height:220px"><table><tr><th>Date</th><th class="l">Ticker</th><th class="l">Type</th><th>Strike</th><th>Expiry</th><th>Premium</th><th>Qty</th><th class="l">Status</th></tr>${sample.map(t=>`<tr><td>${fd(t.date)}</td><td class="l"><b>${esc(t.ticker)}</b></td><td class="l">${t.type}</td><td>${usd(n(t.strike))}</td><td>${fd(t.expiry)}</td><td>${t.premium?usd(n(t.premium)):''}</td><td>${t.qty}${/Stock/.test(t.type)?' sh':''}</td><td class="l">${t.status}</td></tr>`).join('')}</table></div>
+   <label class="hint" style="display:block;margin-top:10px">Dates in your sheet are written as
+     <select onchange="S.set.dateFmt=this.value;save();reparse()"><option value="mdy" ${S.set.dateFmt!=='dmy'?'selected':''}>Month/Day/Year (e.g. 6/18/2026)</option><option value="dmy" ${S.set.dateFmt==='dmy'?'selected':''}>Day/Month/Year (e.g. 18/6/2026)</option></select></label>`;
+  $('impAdd').textContent=`Add ${res.trades.length-dup} new`;
+  openOv('ovImport');
+}
+let LAST_WB=null,LAST_NAME='';
+const MFIELDS=[['date','Trade date *'],['ticker','Ticker *'],['type','Option type (Sell Put, Sell Call…)'],['strike','Strike / price *'],['expiry','Expiry date *'],['premium','Premium per share *'],['qty','No. of contracts'],['status','Status'],['fees','Fees'],['notes','Notes']];
+let MS={sheet:'',hi:0};
+function sheetRows(name){return XLSX.utils.sheet_to_json(LAST_WB.Sheets[name],{header:1,defval:'',raw:true});}
+function guessHeader(rows){for(let i=0;i<Math.min(15,rows.length);i++){if(rows[i].filter(v=>String(v).trim()&&isNaN(+v)).length>=3)return i;}return 0;}
+function openMatch(){
+  if(!LAST_WB)return;closeOv('ovImport');
+  if(!MS.sheet||!LAST_WB.Sheets[MS.sheet]){MS.sheet=LAST_WB.SheetNames.map(nm=>[nm,sheetRows(nm).length]).sort((a,b)=>b[1]-a[1])[0][0];MS.hi=guessHeader(sheetRows(MS.sheet));MS.cols=null;}
+  renderMatch();openOv('ovMatch');
+}
+function autoCols(h){const H=h.map(normH);return {date:pickCol(H,[/date/,/opened/]),ticker:pickCol(H,[/ticker/,/symbol/,/stock/,/underlying/]),type:pickCol(H,[/type/,/kind/,/action/,/side/]),strike:pickCol(H,[/strike/,/^k$/,/price/]),expiry:pickCol(H,[/expir/,/^exp/,/maturity/]),premium:pickCol(H,[/premium/,/credit/]),qty:pickCol(H,[/contract/,/qty/,/quantity/,/lots?/,/^no of/]),status:pickCol(H,[/status/,/result/,/outcome/]),fees:pickCol(H,[/fee/,/commission/]),notes:pickCol(H,[/note/,/comment/])};}
+function renderMatch(){
+  const rows=sheetRows(MS.sheet), h=(rows[MS.hi]||[]).map(String);
+  if(!MS.cols)MS.cols=autoCols(h);
+  const same=LAST_WB.SheetNames.filter(nm=>nm!==MS.sheet&&JSON.stringify((sheetRows(nm)[MS.hi]||[]).map(normH))===JSON.stringify(h.map(normH)));
+  const opt=sel=>`<option value="-1">— not in my sheet —</option>`+h.map((x,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(x.replace(/\n/g,' ')||'(column '+XLSX.utils.encode_col(i)+')')}</option>`).join('');
+  const map=curMap(same);let cnt=0;try{cnt=parseWorkbook(LAST_WB,map).trades.length;}catch(e){}
+  $('matchBody').innerHTML=`<p class="hint">Tell the app which column in your sheet holds each piece of information. Fields marked * are needed.</p>
+   <div class="fgrid">
+    <label>Tab<select onchange="MS.sheet=this.value;MS.hi=guessHeader(sheetRows(this.value));MS.cols=null;renderMatch()">${LAST_WB.SheetNames.map(nm=>`<option ${nm===MS.sheet?'selected':''}>${esc(nm)}</option>`).join('')}</select></label>
+    <label>Headings are on row<select onchange="MS.hi=+this.value;MS.cols=null;renderMatch()">${Array.from({length:Math.min(15,Math.max(1,rows.length))},(_,i)=>`<option value="${i}" ${i===MS.hi?'selected':''}>Row ${i+1}: ${esc((rows[i]||[]).filter(String).slice(0,3).join(' | ').slice(0,40))}</option>`).join('')}</select></label>
+    ${MFIELDS.map(([k,l])=>`<label>${l}<select onchange="MS.cols.${k}=+this.value;renderMatch()">${opt(MS.cols[k])}</select></label>`).join('')}
+    <label>If there's no option type column, treat every row as<select onchange="MS.defType=this.value;renderMatch()">${['Sell Put','Sell Call','Buy Put','Buy Call','Buy Stock','Sell Stock'].map(t=>`<option ${t===(MS.defType||'Sell Put')?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>Dates are written as<select onchange="S.set.dateFmt=this.value;save();renderMatch()"><option value="mdy" ${S.set.dateFmt!=='dmy'?'selected':''}>Month/Day/Year</option><option value="dmy" ${S.set.dateFmt==='dmy'?'selected':''}>Day/Month/Year</option></select></label>
+   </div>
+   ${same.length?`<label class="hint" style="display:block;margin-top:10px"><input type="checkbox" id="mAll" ${MS.all!==false?'checked':''} onchange="MS.all=this.checked;renderMatch()" style="width:auto"> Also read the ${same.length} other tab(s) with the same headings (${esc(same.slice(0,6).join(', '))}${same.length>6?'…':''})</label>`:''}
+   <div class="alert ${cnt?'green':'amber'}" style="margin-top:10px">${cnt?`${cnt} trades found with these columns.`:'No trades found yet — check Date, Ticker, Strike, Expiry and Premium are matched.'}</div>`;
+  $('matchGo').disabled=!cnt;
+}
+function curMap(same){return {sheets:[MS.sheet].concat(MS.all!==false?(same||[]):[]),hi:MS.hi,cols:MS.cols,defType:MS.defType||'',only:true};}
+function applyMatch(){
+  const h=(sheetRows(MS.sheet)[MS.hi]||[]).map(normH);
+  const same=LAST_WB.SheetNames.filter(nm=>nm!==MS.sheet&&JSON.stringify((sheetRows(nm)[MS.hi]||[]).map(normH))===JSON.stringify(h));
+  closeOv('ovMatch');showImport(parseWorkbook(LAST_WB,curMap(same)),LAST_NAME);
+}
+function reparse(){if(LAST_WB)showImport(parseWorkbook(LAST_WB),LAST_NAME);}
+function doImport(replace){
+  const r=PENDING;if(!r)return;
+  if(replace){if(!confirm('Replace ALL current trades and income with this file?'))return;S.trades=r.trades;S.income=r.income;if(r.cap.length)S.capLog=r.cap;}
+  else{const have=new Set(S.trades.map(tradeKey));S.trades.push(...r.trades.filter(t=>!have.has(tradeKey(t))));S.income.push(...r.income);S.capLog.push(...r.cap);S.capLog.sort((a,b)=>dnum(a.date)-dnum(b.date));}
+  S.set.welcomed=1;save();closeOv('ovImport');PENDING=null;render();toast('Imported');
+}
 $('fileIn').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;e.target.value='';
   try{
-    if(/\.json$/i.test(f.name)){const d=JSON.parse(await f.text());if(!d.trades)throw 0;if(!confirm('Replace all current data with this backup?'))return;S=fix(d);}
-    else{
-      if(typeof XLSX==='undefined'){toast('Excel library not loaded');return;}
-      const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
-      const ds=v=>{if(!v)return'';if(v instanceof Date)return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');const s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:s;};
-      const tr=wb.Sheets.Trades||wb.Sheets[wb.SheetNames[0]];
-      const rows=XLSX.utils.sheet_to_json(tr,{defval:''});
-      let nt=rows.filter(r=>r['Ticker']&&r['Date']).map(r=>({id:uid(),date:ds(r['Date']),ticker:String(r['Ticker']).toUpperCase(),company:r['Company Name']||'',type:r['Option Type']||'Sell Put',strike:n(String(r['Strike Price']).replace(/[$,]/g,'')),expiry:ds(r['Expiry Date']),premium:n(String(r['Premium (USD)']).replace(/[$,]/g,'')),qty:Math.abs(n(r['No of Options Contract'])),fees:n(r['Fees']),status:r['Status']||'Open',closeDate:ds(r['Close Date']),closePrice:n(r['Buy-back Price']),notes:r['Notes']||''}));
-      nt.forEach(t=>{if(t.type==='Buy Stocks')t.type='Buy Stock';if(t.status==='Bought'&&isOpt(t))t.status='Open';});
-      let ni=wb.Sheets.Income?XLSX.utils.sheet_to_json(wb.Sheets.Income,{defval:''}).filter(r=>r['Date']).map(r=>({id:uid(),date:ds(r['Date']),type:r['Type']||'Other',ticker:r['Ticker']||'',amt:n(r['Amount (USD)']),notes:r['Notes']||''})):[];
-      const nc=wb.Sheets['Capital Log']?XLSX.utils.sheet_to_json(wb.Sheets['Capital Log'],{defval:''}).filter(r=>r['Date']).map(r=>({id:uid(),date:ds(r['Date']),amt:n(r['Deposit (+) / Withdrawal (-) USD']),notes:r['Notes']||''})):[];
-      const rep=confirm(`Found ${nt.length} trades and ${ni.length} income rows.\n\nOK = replace current data\nCancel = add to current data`);
-      if(rep){S.trades=nt;S.income=ni;if(nc.length)S.capLog=nc;}else{S.trades.push(...nt);S.income.push(...ni);S.capLog.push(...nc);S.capLog.sort((a,b)=>dnum(a.date)-dnum(b.date));}
-    }
-    save();render();toast('Imported');
-  }catch(err){toast('Could not read that file');}
+    if(/\.json$/i.test(f.name)){const d=JSON.parse(await f.text());if(!d.trades)throw 0;if(!confirm('Replace all current data with this backup?'))return;S=fix(d);save();render();toast('Backup restored');return;}
+    if(typeof XLSX==='undefined'){toast('Excel reader not loaded — connect to the internet and try again');return;}
+    const buf=await f.arrayBuffer();
+    LAST_WB=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf,{type:'array',cellDates:true});LAST_NAME=f.name;
+    const res=parseWorkbook(LAST_WB);
+    if(!res.trades.length&&!res.income.length){MS={sheet:'',hi:0};openMatch();toast('Match your columns to continue');return;}
+    showImport(res,f.name);
+  }catch(err){console.error(err);toast('Could not read that file');}
 };
 function wipe(){if(confirm('Delete ALL trades, income and settings? Download a backup first if unsure.')){localStorage.removeItem(KEY);S=fix({});render();}}
 
