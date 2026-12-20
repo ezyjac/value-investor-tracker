@@ -120,6 +120,7 @@ tr.total td{font-weight:700;background:#f6f8f4;border-top:2px solid #1c2520}
   </div>
   <nav id="nav">
     <button data-v="dash" class="on">Dashboard</button>
+    <button data-v="compare">Compare Options</button>
     <button data-v="trades">Options &amp; Stocks</button>
     <button data-v="cover">Coverage</button>
     <button data-v="ticker">By Ticker</button>
@@ -138,7 +139,7 @@ tr.total td{font-weight:700;background:#f6f8f4;border-top:2px solid #1c2520}
   <div class="fgrid">
     <label>Date opened<input type="date" id="t_date"></label>
     <label>Ticker<input id="t_ticker" placeholder="e.g. GSL" style="text-transform:uppercase" list="tickList"></label>
-    <label class="full">Company name<input id="t_company" placeholder="e.g. Global Ship Leasing"></label>
+    <input type="hidden" id="t_company">
     <label>Type<select id="t_type">
       <option>Sell Put</option><option>Sell Call</option><option>Buy Put</option><option>Buy Call</option><option>Buy Stock</option><option>Sell Stock</option></select></label>
     <label>Status<select id="t_status"></select></label>
@@ -216,7 +217,7 @@ function load(){
   return fix({});
 }
 function fix(d){
-  d.trades=d.trades||[];d.income=d.income||[];d.tick=d.tick||{};d.capLog=d.capLog||[];
+  d.trades=d.trades||[];d.income=d.income||[];d.tick=d.tick||{};d.capLog=d.capLog||[];d.compare=d.compare||[];
   d.set=Object.assign({cash:0,capital:0,fx:1.35,basis:360,year:new Date().getFullYear(),alertDays:7},d.set||{});
   return d;
 }
@@ -246,14 +247,14 @@ function calc(t){
   const r={days:0,gross:0,close:0,net:0,capital:0,roiDay:NaN,roiMth:NaN,roiYr:NaN,daysLeft:NaN};
   if(!isOpt(t)){r.capital=n(t.strike)*n(t.qty);return r;}
   const q=Math.abs(n(t.qty));
-  r.days=Math.max(1,dayDiff(t.date,t.expiry)||0);
+  r.days=Math.max(1,(dayDiff(t.date,t.expiry)||0)+1);   // expiry day counts as a day
   r.gross=n(t.premium)*100*q*(isSell(t)?1:-1);
   if(t.status==='Closed'||t.status==='Rolled') r.close=n(t.closePrice)*100*q*(isSell(t)?-1:1);
   r.net=r.gross+r.close-n(t.fees);
   r.capital=n(t.strike)*100*q;
   if(isSell(t)&&r.capital>0){
-    r.roiDay=(r.gross-n(t.fees))/r.capital/r.days;
-    r.roiMth=r.roiDay*30; r.roiYr=r.roiDay*n(S.set.basis||360);
+    r.roiDay=n(t.premium)/n(t.strike)/r.days;      // (premium ÷ strike) ÷ days
+    r.roiMth=r.roiDay*30; r.roiYr=r.roiMth*12;      // × 30 days, × 12 months
   }
   r.daysLeft=dayDiff(today(),t.expiry);
   return r;
@@ -379,7 +380,7 @@ document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if
 function render(){
   document.getElementById('tickList').innerHTML=[...new Set(S.trades.map(t=>t.ticker).concat(S.income.map(i=>i.ticker)).filter(Boolean))].sort().map(t=>`<option value="${esc(t)}">`).join('');
   const M=document.getElementById('main');
-  M.innerHTML=({dash:vDash,trades:vTrades,cover:vCover,hold:vHold,ticker:vTicker,income:vIncome,monthly:vMonthly,history:vHistory,settings:vSettings}[view])();
+  M.innerHTML=({dash:vDash,trades:vTrades,compare:vCompare,cover:vCover,hold:vHold,ticker:vTicker,income:vIncome,monthly:vMonthly,history:vHistory,settings:vSettings}[view])();
   if(view==='settings') bindSettings();
 }
 
@@ -439,7 +440,7 @@ function vTrades(){
     const opt=isOpt(t);
     const muted=!['Open','Bought'].includes(t.status);
     return `<tr class="${muted?'muted':''}" onclick="openTrade('${t.id}')" style="cursor:pointer">
-      <td>${fd(t.date)}</td><td class="l"><b style="color:var(--ink)">${esc(t.ticker)}</b></td><td class="l">${esc(t.company)}</td><td class="l">${t.type}</td>
+      <td>${fd(t.date)}</td><td class="l"><b style="color:var(--ink)">${esc(t.ticker)}</b></td><td class="l">${t.type}</td>
       <td>${usd(n(t.strike))}</td><td>${opt?fd(t.expiry):''}</td><td>${opt?usd(n(t.premium)):''}</td><td>${opt?c.days:''}</td>
       <td>${opt?n(t.qty):n(t.qty)+' sh'}</td>
       <td class="roi">${opt?usd(c.net):''}</td><td class="roi">${opt?pct(c.roiDay):''}</td><td class="roi">${opt?pct(c.roiMth):''}</td><td class="roi">${opt?pct(c.roiYr):''}</td>
@@ -453,12 +454,12 @@ function vTrades(){
     ${sel('ticker',ticks,'All tickers')}${sel('type',['Sell Put','Sell Call','Buy Put','Buy Call','Buy Stock','Sell Stock'],'All types')}${sel('status',STATUS_OPT.concat(STATUS_STK),'All status')}${sel('month',months,'All months')}
     <span class="sp"></span><button class="btn pri" onclick="openTrade()">+ Add</button></div>
     ${list.length?`<div class="tablewrap"><table>
-    <tr><th>Date</th><th class="l">Ticker</th><th class="l">Company</th><th class="l">Option Type</th><th>Strike / Price</th><th>Expiry</th><th>Premium</th><th>Days to Expiry</th><th>Contracts</th>
+    <tr><th>Date</th><th class="l">Ticker</th><th class="l">Option Type</th><th>Strike / Price</th><th>Expiry</th><th>Premium</th><th>Days to Expiry</th><th>Contracts</th>
     <th class="roi">Net Premium</th><th class="roi">ROI / Day</th><th class="roi">ROI / Mth</th><th class="roi">Annual ROI</th><th class="l">Status</th><th>Left</th><th>Capital / Cost</th></tr>
     ${rows}
-    <tr class="total"><td colspan="9" class="l">Total net premium (${list.filter(isOpt).length} options) · average of sold options</td><td class="roi">${usd(tot.prem)}</td><td class="roi">${pct(avgD,3)}</td><td class="roi">${pct(avgD*30)}</td><td class="roi">${pct(avgD*n(S.set.basis))}</td><td colspan="3"></td></tr>
+    <tr class="total"><td colspan="9" class="l">Total net premium (${list.filter(isOpt).length} options) · average of sold options</td><td class="roi">${usd(tot.prem)}</td><td class="roi">${pct(avgD,3)}</td><td class="roi">${pct(avgD*30)}</td><td class="roi">${pct(avgD*30*12)}</td><td colspan="3"></td></tr>
     </table></div>`:'<div class="card empty">No entries match.</div>'}
-    <div class="hint" style="margin-top:8px">ROI / Day = (premium − fees) ÷ (strike × 100 × contracts) ÷ days to expiry. ROI / Mth = × 30. Annual = × ${n(S.set.basis)}. Net premium deducts fees and any buy-back cost. Tap a row to edit.</div>`;
+    <div class="hint" style="margin-top:8px">ROI / Day = (premium per share ÷ strike) ÷ days to expiry (trade date to expiry date, counting both days). ROI / Mth = ROI / Day × 30. Annual ROI = ROI / Mth × 12. Net premium deducts fees and any buy-back cost. Tap a row to edit.</div>`;
 }
 function statusTag(t){
   const c={Open:'t-open',Assigned:'t-assigned',Expired:'t-expired',Closed:'t-closed',Rolled:'t-closed',Bought:'t-open',Sold:'t-closed'}[t.status]||'';
@@ -477,6 +478,74 @@ function vCover(){
   <tr class="total"><td class="l" colspan="5">Total committed</td><td class="roi">${usd(cv.committed)}</td><td colspan="2"></td></tr></table></div>`:'<div class="card empty">No open sold puts.</div>';
   h+=`<div class="section toolbar"><h2>Open sold calls — shares required</h2></div>`;
   h+=cv.calls.length?`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th>Calls open</th><th>Shares needed</th><th>Shares held</th><th class="l">Covered?</th><th class="l">Expiries</th></tr>${cv.calls.map(c=>`<tr><td class="l"><b>${esc(c.tk)}</b></td><td>${c.arr.reduce((s,t)=>s+n(t.qty),0)}</td><td>${c.need}</td><td>${c.held}</td><td class="l"><span class="tag ${c.ok?'t-ok':'t-bad'}">${c.ok?'Covered':'UNCOVERED '+(c.need-c.held)}</span></td><td class="l">${c.arr.map(t=>fd(t.expiry)+' @ '+usd(n(t.strike))).join(', ')}</td></tr>`).join('')}</table></div>`:'<div class="card empty">No open sold calls.</div>';
+  return h;
+}
+
+/* ===== COMPARE OPTIONS (before trading) ===== */
+function cmpCalc(c){
+  const r={ok:false};
+  const k=n(c.strike), pm=n(c.premium), q=Math.max(1,n(c.qty)||1), px=n(c.price);
+  if(!k||!pm||!c.expiry) return r;
+  r.days=Math.max(1,dayDiff(today(),c.expiry)+1);   // expiry day counts as a day
+  r.pct=pm/k; r.day=r.pct/r.days; r.mth=r.day*30; r.ann=r.mth*12;
+  r.income=pm*100*q; r.cash=k*100*q;
+  const put=c.type!=='Sell Call';
+  r.be=put?k-pm:k+pm;
+  if(px){r.otm=put?(px-k)/px:(k-px)/px; r.cushion=put?(px-r.be)/px:NaN; r.calledGain=put?NaN:(k-px+pm)/px;}
+  r.ok=true; return r;
+}
+function cmpUpd(id,k,v){const c=S.compare.find(x=>x.id===id);if(!c)return;c[k]=k==='ticker'?v.trim().toUpperCase():(k==='type'||k==='expiry'?v:n(v));
+  if(k==='ticker'||k==='price'){S.compare.forEach(x=>{if(k==='price'&&x.ticker===c.ticker)x.price=c.price;});}
+  save();render();}
+function cmpAdd(copyId){const src=copyId?S.compare.find(x=>x.id===copyId):S.compare[S.compare.length-1];
+  S.compare.push(Object.assign({ticker:'',type:'Sell Put',price:0,strike:0,expiry:'',premium:0,qty:1},src?{ticker:src.ticker,type:src.type,price:src.price,qty:src.qty}:{},copyId?{strike:src.strike}:{}, {id:uid()}));save();render();}
+function cmpDel(id){S.compare=S.compare.filter(x=>x.id!==id);save();render();}
+function cmpClear(){if(confirm('Clear all options in the comparison?')){S.compare=[];save();render();}}
+function cmpTrade(id){const c=S.compare.find(x=>x.id===id);if(!c)return;openTrade();
+  $('t_type').value=c.type;fillStatus(c.type,'Open');$('t_ticker').value=c.ticker;$('t_strike').value=c.strike||'';$('t_expiry').value=c.expiry||'';$('t_premium').value=c.premium||'';$('t_qty').value=c.qty||1;formMode();}
+function quickExp(id,days){const d=new Date();d.setDate(d.getDate()+days);while(d.getDay()!==5)d.setDate(d.getDate()+1);cmpUpd(id,'expiry',d.toISOString().slice(0,10));}
+function vCompare(){
+  if(!S.compare.length){S.compare.push({id:uid(),ticker:'',type:'Sell Put',price:0,strike:0,expiry:'',premium:0,qty:1});}
+  const rows=S.compare.map(c=>({c,r:cmpCalc(c)}));
+  const ranked=rows.filter(x=>x.r.ok).sort((a,b)=>b.r.ann-a.r.ann);
+  const best=ranked[0];
+  let h=`<div class="toolbar"><h2>Compare options before you trade</h2><span class="sp"></span><button class="btn" onclick="cmpClear()">Clear all</button><button class="btn pri" onclick="cmpAdd()">+ Add option</button></div>
+  <div class="hint" style="margin-bottom:10px">Enter the strike, expiry and premium for each option you're considering, e.g. the same stock at 1 week, 2 weeks and 1 month. ROI / month = (premium ÷ strike) ÷ days to expiry × 30. Annualised ROI = ROI / month × 12. Nothing here is saved as a trade until you tap <b>Trade this</b>.</div>`;
+  if(ranked.length){
+    h+=`<div class="tablewrap" style="margin-bottom:14px"><table><tr><th>Rank</th><th class="l">Ticker</th><th class="l">Type</th><th>Strike</th><th>Expiry</th><th>Days</th><th>Premium</th><th class="roi">Annualised ROI</th><th class="roi">ROI / mth</th><th class="roi">Premium %</th><th>Income</th><th>Cash / shares needed</th><th>Out of the money</th><th>Break-even</th></tr>
+    ${ranked.map((x,i)=>`<tr ${i===0?'style="background:#fefce8"':''}><td>${i===0?'⭐ 1':i+1}</td><td class="l"><b>${esc(x.c.ticker)||'—'}</b></td><td class="l">${x.c.type}</td><td>${usd(n(x.c.strike))}</td><td>${fd(x.c.expiry)}</td><td>${x.r.days}</td><td>${usd(n(x.c.premium))}</td><td class="roi"><b>${pct(x.r.ann)}</b></td><td class="roi">${pct(x.r.mth)}</td><td class="roi">${pct(x.r.pct)}</td><td>${usd(x.r.income)}</td><td>${x.c.type==='Sell Call'?(100*Math.max(1,n(x.c.qty)))+' sh':usd(x.r.cash,0)}</td><td>${isFinite(x.r.otm)?pct(x.r.otm,1):''}</td><td>${usd(x.r.be)}</td></tr>`).join('')}</table></div>`;
+    if(ranked.length>1){const w=ranked[ranked.length-1];h+=`<div class="alert green">⭐ <b>${esc(best.c.ticker)} ${usd(n(best.c.strike))} ${best.c.type==='Sell Call'?'call':'put'} expiring ${fd(best.c.expiry)}</b> gives the best annualised ROI: <b>${pct(best.r.ann)}</b>, versus ${pct(w.r.ann)} for the lowest. Also weigh how far out of the money each strike is. A higher ROI usually means a strike closer to the share price, so a bigger chance of assignment.</div>`;}
+  }
+  const cash=coverage().bal;
+  h+=`<div class="grid plangrid">${rows.map(({c,r},i)=>{
+    const rank=r.ok?ranked.indexOf(rows[i])+1:0;
+    return `<div class="card" style="${rank===1&&ranked.length>1?'border:2px solid #eab308':''}">
+    <div class="toolbar"><h2>Option ${i+1}${rank?` <span class="tag ${rank===1?'t-assigned':'t-closed'}">${rank===1?'⭐ Best':'#'+rank}</span>`:''}</h2><span class="sp"></span><button class="btn sm" onclick="cmpAdd('${c.id}')" title="Copy with same strike">Copy</button><button class="btn sm danger" onclick="cmpDel('${c.id}')">✕</button></div>
+    <div class="fgrid f4">
+      <label>Ticker<input value="${esc(c.ticker)}" list="tickList" style="text-transform:uppercase" onchange="cmpUpd('${c.id}','ticker',this.value)"></label>
+      <label>Type<select onchange="cmpUpd('${c.id}','type',this.value)"><option ${c.type==='Sell Put'?'selected':''}>Sell Put</option><option ${c.type==='Sell Call'?'selected':''}>Sell Call</option></select></label>
+      <label>Share price now<input type="number" step="0.01" value="${c.price||''}" placeholder="optional" onchange="cmpUpd('${c.id}','price',this.value)"></label>
+      <label>Contracts<input type="number" step="1" value="${c.qty||1}" onchange="cmpUpd('${c.id}','qty',this.value)"></label>
+      <label>Strike<input type="number" step="0.5" value="${c.strike||''}" onchange="cmpUpd('${c.id}','strike',this.value)"></label>
+      <label>Premium / share<input type="number" step="0.01" value="${c.premium||''}" onchange="cmpUpd('${c.id}','premium',this.value)"></label>
+      <label class="full">Expiry date<input type="date" value="${c.expiry||''}" onchange="cmpUpd('${c.id}','expiry',this.value)"></label>
+    </div>
+    <div class="toolbar" style="margin-top:6px"><span class="hint">Quick expiry (Friday):</span>${[[7,'1 wk'],[14,'2 wk'],[21,'3 wk'],[30,'1 mth'],[45,'45 d'],[60,'2 mth']].map(([d,l])=>`<button class="btn sm" onclick="quickExp('${c.id}',${d})">${l}</button>`).join('')}</div>
+    ${r.ok?`<div class="g4" style="margin-top:10px;background:#f3f8f3;border:1px solid #cfe3cf;border-radius:10px;padding:10px">
+      <div><div class="hint">Annualised ROI</div><div style="font-size:20px;font-weight:800;color:#15803d">${pct(r.ann)}</div></div>
+      <div><div class="hint">ROI / month</div><div style="font-size:18px;font-weight:700">${pct(r.mth)}</div></div>
+      <div><div class="hint">ROI / day</div><div style="font-size:18px;font-weight:700">${pct(r.day,3)}</div></div>
+      <div><div class="hint">Days to expiry</div><div style="font-size:18px;font-weight:700">${r.days}</div></div>
+      <div><div class="hint">Premium income</div><div style="font-size:18px;font-weight:700">${usd(r.income)}</div></div>
+      <div><div class="hint">${c.type==='Sell Call'?'Shares needed':'Cash to stand by'}</div><div style="font-size:18px;font-weight:700">${c.type==='Sell Call'?100*Math.max(1,n(c.qty)):usd(r.cash,0)}</div></div>
+      <div><div class="hint">Break-even</div><div style="font-size:18px;font-weight:700">${usd(r.be)}</div></div>
+      <div><div class="hint">Out of the money</div><div style="font-size:18px;font-weight:700" class="${r.otm<0?'neg':''}">${isFinite(r.otm)?pct(r.otm,1):'—'}</div></div>
+    </div>
+    ${c.type!=='Sell Call'&&r.cash>cash?`<div class="alert amber" style="margin-top:8px">Not fully covered: you have ${usd(Math.max(0,cash))} free cash after your open puts.</div>`:''}
+    ${c.type==='Sell Call'&&isFinite(r.calledGain)?`<div class="hint" style="margin-top:6px">If called away: ${pct(r.calledGain,1)} gain on today's price (premium + upside to strike).</div>`:''}
+    <div class="mfoot"><button class="btn pri" onclick="cmpTrade('${c.id}')">Trade this →</button></div>`:`<div class="hint" style="margin-top:10px">Enter strike, premium and expiry to see the ROI.</div>`}
+    </div>`}).join('')}</div>
+  <div style="margin-top:12px"><button class="btn pri" onclick="cmpAdd()">+ Add another option</button></div>`;
   return h;
 }
 
@@ -519,9 +588,9 @@ function vTicker(){
     <div class="hint" style="margin-bottom:8px">Period: <b>${rangeTxt}</b> · tap a ticker for its full history</div>`;
   if(!st.length) return h+'<div class="card empty">No option trades in this period.</div>';
   if(TF.sel) h+=tickerDetail(TF.sel);
-  h+=`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th class="l">Company</th><th>Options</th><th>Puts</th><th>Calls</th><th>Assigned</th><th>Open</th><th>First</th><th>Last</th><th class="roi">Total premium (net)</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Avg ROI / mth</th><th>Dividends</th><th>Capital gains</th><th class="roi">Total income</th></tr>
-  ${st.map(x=>`<tr style="cursor:pointer" onclick="setTF('sel','${x.tk}');window.scrollTo(0,0)"><td class="l"><b>${esc(x.tk)}</b></td><td class="l">${esc(x.company)}</td><td>${x.opts}</td><td>${x.puts}</td><td>${x.calls}</td><td>${x.assigned}</td><td>${x.open}</td><td>${fd(x.first)}</td><td>${fd(x.last)}</td><td class="roi"><b>${usd(x.prem)}</b></td>${yrs.map(y=>`<td>${x.years[y]?usd(x.years[y]):''}</td>`).join('')}<td>${pct(x.avgRoi*30)}</td><td>${x.div?usd(x.div):''}</td><td class="${x.cg<0?'neg':''}">${x.cg?usd(x.cg):''}</td><td class="roi"><b>${usd(x.total)}</b></td></tr>`).join('')}
-  <tr class="total"><td class="l" colspan="2">All tickers</td><td>${tot.opts}</td><td colspan="6"></td><td class="roi">${usd(tot.prem)}</td>${yrs.map(y=>`<td>${usd(tot.y[y]||0)}</td>`).join('')}<td></td><td>${usd(tot.div)}</td><td>${usd(tot.cg)}</td><td class="roi">${usd(tot.total)}</td></tr></table></div>
+  h+=`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th>Options</th><th>Puts</th><th>Calls</th><th>Assigned</th><th>Open</th><th>First</th><th>Last</th><th class="roi">Total premium (net)</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Avg ROI / mth</th><th>Dividends</th><th>Capital gains</th><th class="roi">Total income</th></tr>
+  ${st.map(x=>`<tr style="cursor:pointer" onclick="setTF('sel','${x.tk}');window.scrollTo(0,0)"><td class="l"><b>${esc(x.tk)}</b></td><td>${x.opts}</td><td>${x.puts}</td><td>${x.calls}</td><td>${x.assigned}</td><td>${x.open}</td><td>${fd(x.first)}</td><td>${fd(x.last)}</td><td class="roi"><b>${usd(x.prem)}</b></td>${yrs.map(y=>`<td>${x.years[y]?usd(x.years[y]):''}</td>`).join('')}<td>${pct(x.avgRoi*30)}</td><td>${x.div?usd(x.div):''}</td><td class="${x.cg<0?'neg':''}">${x.cg?usd(x.cg):''}</td><td class="roi"><b>${usd(x.total)}</b></td></tr>`).join('')}
+  <tr class="total"><td class="l">All tickers</td><td>${tot.opts}</td><td colspan="6"></td><td class="roi">${usd(tot.prem)}</td>${yrs.map(y=>`<td>${usd(tot.y[y]||0)}</td>`).join('')}<td></td><td>${usd(tot.div)}</td><td>${usd(tot.cg)}</td><td class="roi">${usd(tot.total)}</td></tr></table></div>
   <div class="hint" style="margin-top:8px">Total premium is net of fees and buy-back costs. Avg ROI / mth is the average of the sold options' monthly ROI. Dividends count when the dividend entry has the ticker filled in.</div>`;
   return h;
 }
@@ -532,7 +601,7 @@ function tickerDetail(tk){
   const rows=ev.map(e=>{run+=e.v;const t=e.t;return `<tr style="cursor:pointer" onclick="openTrade('${t.id}')"><td>${fd(e.d)}</td><td class="l">${e.bb?'Buy-back ('+t.type+')':t.type}</td><td>${usd(n(t.strike))}</td><td>${fd(t.expiry)}</td><td>${e.bb?usd(n(t.closePrice)):usd(n(t.premium))}</td><td>${n(t.qty)}</td><td class="l">${statusTag(t)}</td><td class="roi ${e.v<0?'neg':''}">${usd(e.v)}</td><td>${usd(run)}</td></tr>`}).join('');
   const yrs=Object.keys(x.years).sort();
   return `<div class="card" style="margin-bottom:14px;border-color:#a7cfa9">
-    <div class="toolbar"><h2>${esc(tk)} ${x.company?'· '+esc(x.company):''}</h2><span class="sp"></span><button class="btn sm" onclick="exportTicker('${tk}')">⬇ Excel for ${esc(tk)}</button><button class="btn sm" onclick="setTF('sel','')">✕ Close</button></div>
+    <div class="toolbar"><h2>${esc(tk)}</h2><span class="sp"></span><button class="btn sm" onclick="exportTicker('${tk}')">⬇ Excel for ${esc(tk)}</button><button class="btn sm" onclick="setTF('sel','')">✕ Close</button></div>
     <div class="grid cards" style="margin-bottom:12px">
       ${kpi('Total premium collected',usd(x.prem),`${x.opts} options · ${fd(x.first)} – ${fd(x.last)}`,'k-green')}
       ${kpi('Dividends',usd(x.div))}${kpi('Capital gains',usd(x.cg))}${kpi('Total income from '+esc(tk),usd(x.total),isFinite(x.avgRoi)?'Avg ROI '+pct(x.avgRoi*30)+' / mth':'')}
@@ -560,7 +629,7 @@ function position(tk){
 function planAt(P,px,sellDate){
   const days=Math.max(1,dayDiff(P.start,sellDate||today()));
   const cap=(px-P.avg)*P.sh, total=cap+P.prem+P.div, roi=total/P.cost;
-  return {cap,total,roi,days,ann:roi*n(S.set.basis||360)/days,proceeds:px*P.sh};
+  return {cap,total,roi,days,ann:roi/days*30*12,proceeds:px*P.sh};
 }
 const priceForRoi=(P,r)=>(P.cost*(1+r)-P.prem-P.div)/P.sh;
 function setTickS(tk,k,v){S.tick[tk]=S.tick[tk]||{};S.tick[tk][k]=v;save();render();}
@@ -590,7 +659,7 @@ function vHold(){
   if(held.length){
     out+=`<div class="section toolbar"><h2>Sell planner — assigned &amp; held stocks</h2></div><div class="grid plangrid">${held.map(planCard).join('')}</div>`;
   }
-  out+=`<div class="hint" style="margin-top:8px">Shares are added when a sold put is marked Assigned (at the strike) and removed when a sold call is Assigned. "This position" counts premiums and dividends since you last held zero shares of that ticker, so an old, closed cycle isn't double-counted. Break-even = (cost − premiums − dividends) ÷ shares. ROI = (capital profit + premiums + dividends) ÷ total cost; annualised over days since the position began (first put sold), using ${n(S.set.basis)} days a year.</div>`;
+  out+=`<div class="hint" style="margin-top:8px">Shares are added when a sold put is marked Assigned (at the strike) and removed when a sold call is Assigned. "This position" counts premiums and dividends since you last held zero shares of that ticker, so an old, closed cycle isn't double-counted. Break-even = (cost − premiums − dividends) ÷ shares. ROI = (capital profit + premiums + dividends) ÷ total cost; annualised = ROI ÷ days since the position began (first put sold) × 30 × 12.</div>`;
   if(gains.length) out+=`<div class="section toolbar"><h2>Realised capital gains (auto)</h2></div><div class="tablewrap"><table><tr><th>Date</th><th class="l">Ticker</th><th class="l">How</th><th>Shares</th><th>Avg cost</th><th>Sold at</th><th class="roi">Gain</th></tr>${gains.slice().reverse().map(g=>`<tr><td>${fd(g.date)}</td><td class="l"><b>${esc(g.ticker)}</b></td><td class="l">${g.how}</td><td>${g.shares}</td><td>${usd(g.avgCost)}</td><td>${usd(g.sellPx)}</td><td class="roi ${g.gain<0?'neg':''}">${usd(g.gain)}</td></tr>`).join('')}</table></div>`;
   return out;
 }
@@ -697,7 +766,6 @@ function vSettings(){
     <label>Cash in IBKR (USD)<input id="s_cash" type="number" value="${s.cash}"></label>
     <label>Total capital invested (USD)${S.capLog.length?' — using capital log below':''}<input id="s_capital" type="number" value="${s.capital}" ${S.capLog.length?'disabled':''}></label>
     <label>SGD per USD<input id="s_fx" type="number" step="0.0001" value="${s.fx}"></label>
-    <label>Annualise using<select id="s_basis"><option value="360" ${s.basis==360?'selected':''}>360 days (matches your sheet)</option><option value="365" ${s.basis==365?'selected':''}>365 days</option></select></label>
     <label>Text size<select onchange="setSize(+this.value)">${SIZES.map(z=>`<option value="${z.v}" ${n(S.set.zoom||1.2)===z.v?'selected':''}>${z.l}</option>`).join('')}</select></label>
     <label>Expiry alert window (days)<input id="s_alert" type="number" value="${s.alertDays}"></label>
   </div><div class="mfoot"><button class="btn pri" id="s_save">Save settings</button></div></div>
@@ -712,7 +780,7 @@ function vSettings(){
 }
 function bindSettings(){
   document.getElementById('s_save').onclick=()=>{
-    Object.assign(S.set,{cash:n(s_cash.value),capital:n(s_capital.value),fx:n(s_fx.value)||1,basis:+s_basis.value,alertDays:n(s_alert.value)||7});
+    Object.assign(S.set,{cash:n(s_cash.value),capital:n(s_capital.value),fx:n(s_fx.value)||1,alertDays:n(s_alert.value)||7});
     save();toast('Settings saved');render();
   };
 }
@@ -761,7 +829,7 @@ function preview(){
   $('tHint').innerHTML=hint;
 }
 ['t_date','t_type','t_status','t_strike','t_expiry','t_premium','t_qty','t_fees','t_closePrice','t_ticker'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='t_type')fillStatus($('t_type').value);formMode();}));
-$('t_ticker').addEventListener('change',()=>{const tk=$('t_ticker').value.trim().toUpperCase();if(!$('t_company').value){const m=S.trades.find(x=>x.ticker===tk&&x.company);if(m)$('t_company').value=m.company;}});
+
 function openTrade(id){
   editId=id||null;
   const t=id?S.trades.find(x=>x.id===id):{date:today(),ticker:'',company:'',type:'Sell Put',status:'Open',strike:'',expiry:'',premium:'',qty:1,fees:0,closeDate:'',closePrice:'',notes:''};
@@ -801,7 +869,7 @@ document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.
 /* ================= EXPORT / IMPORT ================= */
 function tradeRows(){
   return S.trades.slice().sort((a,b)=>dnum(a.date)-dnum(b.date)).map(t=>{const c=calc(t),o=isOpt(t);return {
-    'Date':t.date,'Ticker':t.ticker,'Company Name':t.company,'Option Type':t.type,'Strike Price':n(t.strike),'Expiry Date':o?t.expiry:'',
+    'Date':t.date,'Ticker':t.ticker,'Option Type':t.type,'Strike Price':n(t.strike),'Expiry Date':o?t.expiry:'',
     'Premium (USD)':o?n(t.premium):'','No of Days to Expiry':o?c.days:'','No of Options Contract':n(t.qty),'Fees':n(t.fees),
     'Total Premium Collected (USD)':o?+c.net.toFixed(2):'','ROI PER DAY':o&&isFinite(c.roiDay)?+c.roiDay.toFixed(6):'','ROI per MTH':o&&isFinite(c.roiMth)?+c.roiMth.toFixed(6):'',
     'Annual ROI':o&&isFinite(c.roiYr)?+c.roiYr.toFixed(6):'','Status':t.status,'Close Date':t.closeDate||'','Buy-back Price':t.closePrice||'',
@@ -826,7 +894,7 @@ function exportExcel(){
   const cv=coverage();
   add('Coverage',cv.puts.map(x=>({'Ticker':x.t.ticker,'Type':'Sell Put','Strike':n(x.t.strike),'Contracts':n(x.t.qty),'Expiry Date':x.t.expiry,'Amt to Standby (USD)':x.need})).concat(cv.calls.map(c=>({'Ticker':c.tk,'Type':'Sell Call','Strike':'','Contracts':c.need/100,'Expiry Date':c.arr.map(t=>t.expiry).join(', '),'Shares Needed':c.need,'Shares Held':c.held,'Covered':c.ok?'Yes':'NO'}))).concat([{},{'Ticker':'Cash in IBKR','Amt to Standby (USD)':n(S.set.cash)},{'Ticker':'Opt Committed','Amt to Standby (USD)':cv.committed},{'Ticker':'+ Bal / - Shortfall','Amt to Standby (USD)':cv.bal}]));
   const {H,gains}=ledger(),prem=premiumByTicker();
-  {const sv=TF;TF={from:'',to:'',sel:''};add('By Ticker',tickerStats().sort((a,b)=>b.prem-a.prem).map(x=>{const o={'Ticker':x.tk,'Company':x.company,'Options':x.opts,'Sell Puts':x.puts,'Sell Calls':x.calls,'Assigned':x.assigned,'Open':x.open,'First Trade':x.first,'Last Trade':x.last,'Total Premium (net)':+x.prem.toFixed(2)};Object.keys(x.years).sort().forEach(y=>o['Premium '+y]=+x.years[y].toFixed(2));Object.assign(o,{'Dividends':+x.div.toFixed(2),'Capital Gains':+x.cg.toFixed(2),'Total Income':+x.total.toFixed(2)});return o}));TF=sv;}
+  {const sv=TF;TF={from:'',to:'',sel:''};add('By Ticker',tickerStats().sort((a,b)=>b.prem-a.prem).map(x=>{const o={'Ticker':x.tk,'Options':x.opts,'Sell Puts':x.puts,'Sell Calls':x.calls,'Assigned':x.assigned,'Open':x.open,'First Trade':x.first,'Last Trade':x.last,'Total Premium (net)':+x.prem.toFixed(2)};Object.keys(x.years).sort().forEach(y=>o['Premium '+y]=+x.years[y].toFixed(2));Object.assign(o,{'Dividends':+x.div.toFixed(2),'Capital Gains':+x.cg.toFixed(2),'Total Income':+x.total.toFixed(2)});return o}));TF=sv;}
   add('Holdings',[...new Set(Object.keys(H).concat(Object.keys(prem)))].sort().map(tk=>{const h=H[tk]||{sh:0,cost:0,realised:0},p=prem[tk]||0,m=S.tick[tk]||{};return {'Ticker':tk,'Shares':h.sh,'Avg Cost':h.sh>0?+(h.cost/h.sh).toFixed(4):'','Total Nett Cost':h.sh>0?+h.cost.toFixed(2):'','Premiums Collected':+p.toFixed(2),'Effective Cost / Share':h.sh>0?+((h.cost-p)/h.sh).toFixed(4):'','Current Price':m.price||'','Target Price to Sell':m.target||'',...(()=>{const P=position(tk);if(!P||!m.target)return {};const x=planAt(P,n(m.target),P.sellDate);return {'Position Premiums':+P.prem.toFixed(2),'Dividends':+P.div.toFixed(2),'Break-even':+P.breakeven.toFixed(4),'Profit at Target (excl prem)':+x.cap.toFixed(2),'Total Profit at Target':+x.total.toFixed(2),'ROI at Target':+x.roi.toFixed(6),'Annualised ROI at Target':+x.ann.toFixed(6)}})(),'Realised Gains':+h.realised.toFixed(2)}}));
   add('Realised Gains',gains.map(g=>({'Date':g.date,'Ticker':g.ticker,'How':g.how,'Shares':g.shares,'Avg Cost':+g.avgCost.toFixed(4),'Sold At':g.sellPx,'Gain (USD)':+g.gain.toFixed(2)})));
   XLSX.writeFile(wb,`Value-Investor-Tracker-${stamp()}.xlsx`);toast('Excel file downloaded');
@@ -866,11 +934,11 @@ function loadSample(){
   const mk=o=>Object.assign({id:uid(),ts:Date.now(),company:'',fees:0,closeDate:'',closePrice:0,notes:'',expiry:'',premium:0},o);
   const y=new Date().getFullYear(), td=today(), plus=d=>{const x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
   S.trades.push(
-    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:38,expiry:'2026-06-19',premium:0.88,qty:3,status:'Assigned',closeDate:'2026-06-19'}),
-    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:39,expiry:'2026-06-19',premium:1.43,qty:3,status:'Assigned',closeDate:'2026-06-19'}),
+    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:38,expiry:'2026-06-18',premium:0.88,qty:3,status:'Assigned',closeDate:'2026-06-18'}),
+    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:39,expiry:'2026-06-18',premium:1.43,qty:3,status:'Assigned',closeDate:'2026-06-18'}),
     mk({date:'2026-07-14',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:43,expiry:'2026-07-17',premium:1.68,qty:1,status:'Assigned',closeDate:'2026-07-17'}),
     mk({date:'2026-07-14',ticker:'GSL',company:'Global Ship Leasing',type:'Buy Stock',strike:41.96,qty:300,status:'Bought'}),
-    mk({date:'2026-09-17',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Call',strike:45,expiry:'2026-09-19',premium:1.45,qty:10,status:'Assigned',closeDate:'2026-09-18'}),
+    mk({date:'2026-09-17',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Call',strike:45,expiry:'2026-09-18',premium:1.45,qty:10,status:'Assigned',closeDate:'2026-09-18'}),
     mk({date:'2026-06-05',ticker:'XOP',company:'SPDR S&P Oil & Gas E&P ETF',type:'Sell Put',strike:39.99,expiry:'2026-06-18',premium:0.86,qty:10,status:'Assigned',closeDate:'2026-06-18'}),
     mk({date:'2026-12-08',ticker:'AMAT',company:'Applied Materials',type:'Sell Put',strike:160,expiry:plus(5),premium:2.10,qty:2,status:'Open'}),
     mk({date:'2026-12-12',ticker:'CF',company:'CF Industries',type:'Sell Put',strike:85,expiry:plus(12),premium:1.35,qty:3,status:'Open'}),
