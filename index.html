@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Value Investor Tracker</title>
+<meta name="theme-color" content="#14532d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Value Investor">
+<link rel="icon" type="image/png" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="description" content="Track option premiums, dividends, interest and capital gains — with coverage checks, ROI and Excel export.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Value Investor Tracker">
+<meta property="og:description" content="Track option premiums, dividends, interest and capital gains — with coverage checks, ROI and Excel export. Your data stays on your own phone.">
+<meta property="og:url" content="https://ezyjac.github.io/value-investor-tracker/">
+<meta property="og:image" content="https://ezyjac.github.io/value-investor-tracker/preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ezyjac.github.io/value-investor-tracker/preview.jpg">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f5f6f3; --card:#fff; --ink:#1c2520; --muted:#66706a; --line:#dfe3dc;
+  --green:#14532d; --green2:#e3efe3; --yellow:#fde047; --cyan:#a5f3fc;
+  --red:#c62828; --red2:#fde8e8; --blue:#1d4ed8; --blue2:#e6edfd; --amber:#b45309; --amber2:#fef3c7;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Calibri,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:var(--green);color:#fff;padding:14px 18px calc(10px);position:sticky;top:0;z-index:20}
+header .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .brand{display:flex;align-items:center;gap:12px;min-width:0}
+header .logo{width:52px;height:52px;border-radius:12px;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+header .sub{opacity:.75;font-size:12px}
+header .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+nav button{background:transparent;border:0;color:#d7eadb;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+nav button.on{background:#fff;color:var(--green)}
+main{padding:16px;max-width:1500px;margin:0 auto}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.btn.hdr{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+.btn.yel{background:var(--yellow);border-color:#eab308;color:#1c2520}
+.btn.sm{padding:4px 8px;font-size:12px}
+.btn.danger{color:var(--red)}
+.grid{display:grid;gap:12px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:14px}
+.kpi .lbl{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.kpi .val{font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .note{font-size:12px;color:var(--muted);margin-top:2px}
+.pos{color:#15803d}.neg{color:var(--red)}
+.k-yellow{background:#fefce8;border-color:#fde047}
+.k-cyan{background:#ecfeff;border-color:#67e8f9}
+.k-red{background:var(--red2);border-color:#f19b9b}
+.k-green{background:var(--green2);border-color:#a7cfa9}
+.section{margin-top:16px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.toolbar h2{font-size:16px;margin:0 8px 0 0}
+.toolbar .sp{flex:1}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.tablewrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid #eef0ec;text-align:right;white-space:nowrap}
+th{background:#f0f2ee;font-size:12px;position:sticky;top:0;z-index:2;color:#3b453f}
+th.roi,td.roi{background:#eef6ee}
+td.l,th.l{text-align:left}
+tr.muted td{color:#9aa39d}
+tr:hover td{background:#fafbf9}
+tr.total td{font-weight:700;background:#f6f8f4;border-top:2px solid #1c2520}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.t-open{background:var(--blue2);color:var(--blue)}
+.t-assigned{background:var(--amber2);color:var(--amber)}
+.t-expired{background:var(--green2);color:var(--green)}
+.t-closed{background:#eee;color:#555}
+.t-bad{background:var(--red2);color:var(--red)}
+.t-ok{background:var(--green2);color:var(--green)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.alert{border-radius:10px;padding:10px 12px;margin-bottom:8px;font-weight:600}
+.alert.red{background:var(--red2);color:var(--red);border:1px solid #f19b9b}
+.alert.amber{background:var(--amber2);color:var(--amber);border:1px solid #f5d58a}
+.alert.green{background:var(--green2);color:var(--green);border:1px solid #a7cfa9}
+.margin{background:var(--red);color:#fff;text-align:center;font-weight:800;padding:10px;border-radius:10px;font-size:18px;letter-spacing:.5px}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:20px 10px}
+.ov.on{display:flex}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:640px;padding:18px}
+.modal h2{margin:0 0 12px;font-size:17px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fgrid label{min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#3b453f}
+.fgrid .full{grid-column:1/-1}
+.fgrid input,.fgrid select{width:100%;min-width:0}
+.card{min-width:0}
+.preview{background:#f3f8f3;border:1px solid #cfe3cf;border-radius:10px;padding:10px;margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px}
+.preview b{display:block;font-size:15px}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.hint{font-size:12px;color:var(--muted)}
+.inl{width:90px;padding:4px 6px;text-align:right}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2520;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:99}
+.plangrid{grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr))}
+.f4{grid-template-columns:repeat(4,1fr)!important}.g4{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}
+@media (max-width:900px){.f4,.g4{grid-template-columns:1fr 1fr!important}}
+@media (max-width:640px){header .logo{width:46px;height:46px}.fgrid{grid-template-columns:1fr}.preview{grid-template-columns:repeat(2,1fr)}main{padding:10px}header h1{font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div class="brand"><div><h1>Value Investor Tracker</h1><div class="sub">Premiums · Dividends · Interest · Capital Gains · Coverage</div></div></div>
+    <div class="actions">
+      <button class="btn yel" onclick="openTrade()">+ Option / Stock</button>
+      <button class="btn hdr" onclick="openIncome()">+ Income</button>
+      <button class="btn hdr" onclick="exportExcel()">⬇ Excel</button>
+      <button class="btn hdr" id="installBtn" onclick="installApp()" style="display:none">📲 Add to Home Screen</button>
+      <button class="btn hdr" id="sizeBtn" onclick="cycleSize()" title="Text size">A<span style="font-size:1.3em">A</span></button>
+    </div>
+  </div>
+  <nav id="nav">
+    <button data-v="dash" class="on">Dashboard</button>
+    <button data-v="trades">Options &amp; Stocks</button>
+    <button data-v="cover">Coverage</button>
+    <button data-v="ticker">By Ticker</button>
+    <button data-v="hold">Holdings</button>
+    <button data-v="income">Dividends / Interest / Gains</button>
+    <button data-v="monthly">Monthly Returns</button>
+    <button data-v="history">Yearly History</button>
+    <button data-v="settings">Settings &amp; Backup</button>
+  </nav>
+</header>
+<main id="main"></main>
+
+<!-- Trade modal -->
+<div class="ov" id="ovTrade"><div class="modal">
+  <h2 id="tTitle">New entry</h2>
+  <div class="fgrid">
+    <label>Date opened<input type="date" id="t_date"></label>
+    <label>Ticker<input id="t_ticker" placeholder="e.g. GSL" style="text-transform:uppercase" list="tickList"></label>
+    <label class="full">Company name<input id="t_company" placeholder="e.g. Global Ship Leasing"></label>
+    <label>Type<select id="t_type">
+      <option>Sell Put</option><option>Sell Call</option><option>Buy Put</option><option>Buy Call</option><option>Buy Stock</option><option>Sell Stock</option></select></label>
+    <label>Status<select id="t_status"></select></label>
+    <label><span id="lStrike">Strike price (USD)</span><input type="number" step="0.01" id="t_strike"></label>
+    <label class="optOnly">Expiry date<input type="date" id="t_expiry"></label>
+    <label class="optOnly">Premium per share (USD)<input type="number" step="0.01" id="t_premium"></label>
+    <label><span id="lQty">No. of contracts</span><input type="number" step="1" id="t_qty" value="1"></label>
+    <label>Fees / commission (USD)<input type="number" step="0.01" id="t_fees" value="0"></label>
+    <label class="closeOnly">Close / assignment date<input type="date" id="t_closeDate"></label>
+    <label class="closeOnly buyback">Buy-back price per share<input type="number" step="0.01" id="t_closePrice"></label>
+    <label class="full">Notes<input id="t_notes" placeholder="optional"></label>
+  </div>
+  <div class="preview optOnly" id="tPrev"></div>
+  <div class="hint" id="tHint" style="margin-top:8px"></div>
+  <div class="mfoot">
+    <button class="btn danger" id="tDel" onclick="delTrade()">Delete</button>
+    <span style="flex:1"></span>
+    <button class="btn" onclick="closeOv('ovTrade')">Cancel</button>
+    <button class="btn pri" onclick="saveTrade()">Save</button>
+  </div>
+</div></div>
+
+<!-- Income modal -->
+<div class="ov" id="ovInc"><div class="modal">
+  <h2 id="iTitle">New income</h2>
+  <div class="fgrid">
+    <label>Date received<input type="date" id="i_date"></label>
+    <label>Type<select id="i_type"><option>Dividend</option><option>Interest</option><option>Capital Gain</option><option>Other</option></select></label>
+    <label>Ticker (optional)<input id="i_ticker" style="text-transform:uppercase" list="tickList"></label>
+    <label>Amount (USD, net)<input type="number" step="0.01" id="i_amt"></label>
+    <label class="full">Notes<input id="i_notes" placeholder="e.g. Q4 dividend, IBKR month-to-date interest"></label>
+  </div>
+  <div class="hint" style="margin-top:8px">Capital gains from stock sales and called-away shares are calculated automatically — use "Capital Gain" here only for gains made outside this tracker.</div>
+  <div class="mfoot">
+    <button class="btn danger" id="iDel" onclick="delIncome()">Delete</button>
+    <span style="flex:1"></span>
+    <button class="btn" onclick="closeOv('ovInc')">Cancel</button>
+    <button class="btn pri" onclick="saveIncome()">Save</button>
+  </div>
+</div></div>
+<div class="ov" id="ovInstall"><div class="modal">
+  <h2>Add to your Home Screen</h2>
+  <div id="installSteps" style="font-size:15px;line-height:1.6"></div>
+  <div class="mfoot"><button class="btn pri" onclick="closeOv('ovInstall')">Got it</button></div>
+</div></div>
+<div class="ov" id="ovWelcome"><div class="modal" style="max-width:560px">
+  <div style="text-align:center;margin-bottom:6px"><div style="font-size:34px">📈</div><h2 style="font-size:22px;margin:4px 0">Welcome to Value Investor Tracker</h2>
+  <div class="hint" style="font-size:14px">For value investors who sell options for income</div></div>
+  <ul style="list-style:none;padding:0;margin:14px 0;font-size:15px;line-height:1.5">
+    <li style="margin-bottom:8px">✅ <b>Track all your income:</b> option premiums, dividends, interest and capital gains in one place</li>
+    <li style="margin-bottom:8px">✅ <b>See your ROI on every trade:</b> daily, monthly and yearly</li>
+    <li style="margin-bottom:8px">✅ <b>Check you're covered:</b> cash needed if puts are assigned, with a warning before a shortfall or margin call</li>
+    <li style="margin-bottom:8px">✅ <b>Plan your exits:</b> set a target price for assigned shares and see your profit and ROI first</li>
+    <li style="margin-bottom:8px">✅ <b>Monthly and yearly returns</b> in USD and SGD, and <b>premiums by ticker</b> over time</li>
+    <li style="margin-bottom:8px">✅ <b>Export to Excel</b> whenever you need a spreadsheet</li>
+  </ul>
+  <div class="alert green" style="font-weight:500">🔒 <b>Private:</b> your data stays on this phone. Nothing is uploaded. Download a backup now and then from <b>Settings &amp; Backup</b>.</div>
+  <div class="hint" style="font-size:14px;margin-top:10px"><b>Getting started:</b> 1) In Settings, enter your cash in IBKR and capital. 2) Tap <b>+ Option / Stock</b> to log a trade. 3) Tap <b>+ Income</b> for dividends and interest.</div>
+  <div class="mfoot" style="flex-wrap:wrap"><button class="btn" onclick="closeWelcome(true)">Try with sample data</button><button class="btn pri" onclick="closeWelcome(false)">Start fresh</button></div>
+</div></div>
+<datalist id="tickList"></datalist>
+<input type="file" id="fileIn" accept=".json,.xlsx,.xls,.csv" style="display:none">
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= STATE ================= */
+const KEY='optionsIncomeTracker_v1';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let S=load();
+let view='dash', editId=null, editInc=null;
+let F={ticker:'',status:'',type:'',month:''};
+
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.trades)return fix(d);}catch(e){}
+  return fix({});
+}
+function fix(d){
+  d.trades=d.trades||[];d.income=d.income||[];d.tick=d.tick||{};d.capLog=d.capLog||[];
+  d.set=Object.assign({cash:0,capital:0,fx:1.35,basis:360,year:new Date().getFullYear(),alertDays:7},d.set||{});
+  return d;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser');}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ================= HELPERS ================= */
+const n=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dnum=s=>{if(!s)return NaN;const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const dayDiff=(a,b)=>dnum(b)-dnum(a);
+const usd=(v,dp=2)=>(v<0?'-$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const pct=(v,dp=2)=>isFinite(v)?(v*100).toFixed(dp)+'%':'—';
+const fd=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${+d} ${MON[m-1]} ${y}`};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isOpt=t=>/Put|Call/.test(t.type);
+const isSell=t=>/^Sell/.test(t.type);
+const ym=s=>s?s.slice(0,7):'';
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2200)}
+
+const STATUS_OPT=['Open','Expired','Assigned','Closed','Rolled'];
+const STATUS_STK=['Bought','Sold'];
+
+/* ================= CALCULATIONS ================= */
+// Per-trade metrics (mirrors spreadsheet: ROI/day = premium ÷ strike ÷ days; /mth = ×30; annual = ×360 or 365)
+function calc(t){
+  const r={days:0,gross:0,close:0,net:0,capital:0,roiDay:NaN,roiMth:NaN,roiYr:NaN,daysLeft:NaN};
+  if(!isOpt(t)){r.capital=n(t.strike)*n(t.qty);return r;}
+  const q=Math.abs(n(t.qty));
+  r.days=Math.max(1,dayDiff(t.date,t.expiry)||0);
+  r.gross=n(t.premium)*100*q*(isSell(t)?1:-1);
+  if(t.status==='Closed'||t.status==='Rolled') r.close=n(t.closePrice)*100*q*(isSell(t)?-1:1);
+  r.net=r.gross+r.close-n(t.fees);
+  r.capital=n(t.strike)*100*q;
+  if(isSell(t)&&r.capital>0){
+    r.roiDay=(r.gross-n(t.fees))/r.capital/r.days;
+    r.roiMth=r.roiDay*30; r.roiYr=r.roiDay*n(S.set.basis||360);
+  }
+  r.daysLeft=dayDiff(today(),t.expiry);
+  return r;
+}
+
+// Stock ledger: builds holdings + realised capital gains using average cost
+function ledger(){
+  const ev=[];
+  for(const t of S.trades){
+    const q=Math.abs(n(t.qty));
+    if(t.type==='Buy Stock') ev.push({d:t.date,tk:t.ticker,sh:q,px:n(t.strike),fee:n(t.fees),src:t});
+    else if(t.type==='Sell Stock') ev.push({d:t.date,tk:t.ticker,sh:-q,px:n(t.strike),fee:n(t.fees),src:t});
+    else if(t.status==='Assigned'){
+      const d=t.closeDate||t.expiry, sh=100*q;
+      if(t.type==='Sell Put'||t.type==='Buy Call') ev.push({d,tk:t.ticker,sh,px:n(t.strike),fee:0,src:t,assign:1});
+      if(t.type==='Sell Call'||t.type==='Buy Put') ev.push({d,tk:t.ticker,sh:-sh,px:n(t.strike),fee:0,src:t,assign:1});
+    }
+  }
+  ev.sort((a,b)=>dnum(a.d)-dnum(b.d));
+  const H={}, gains=[];
+  for(const e of ev){
+    const h=H[e.tk]||(H[e.tk]={tk:e.tk,sh:0,cost:0,first:e.d,realised:0});
+    if(e.sh>0){ if(h.sh<=0){h.first=e.d;} h.cost+=e.sh*e.px+e.fee; h.sh+=e.sh; }
+    else{
+      const sell=-e.sh, held=Math.max(0,h.sh), avg=held?h.cost/held:0, m=Math.min(sell,held);
+      const g=m*(e.px-avg)-e.fee;
+      if(m>0){h.cost-=avg*m; h.realised+=g; gains.push({date:e.d,ticker:e.tk,shares:m,sellPx:e.px,avgCost:avg,gain:g,how:e.assign?'Called away / put exercised':'Stock sold'});}
+      h.sh-=sell; if(h.sh<=0){h.cost=0;h.lastExit=e.d;}
+    }
+  }
+  return {H,gains};
+}
+
+function premiumByTicker(){
+  const p={};
+  for(const t of S.trades) if(isOpt(t)){p[t.ticker]=(p[t.ticker]||0)+calc(t).net;}
+  return p;
+}
+
+// Monthly aggregation
+function monthly(year){
+  const rows=MON.map((m,i)=>({m:i,prem:0,div:0,int:0,cg:0,oth:0}));
+  const add=(date,key,v)=>{if(!date)return;const[y,m]=date.split('-').map(Number);if(y===year)rows[m-1][key]+=v;};
+  for(const t of S.trades) if(isOpt(t)){
+    const c=calc(t);
+    add(t.date,'prem',c.gross-n(t.fees));
+    if(c.close) add(t.closeDate||t.expiry,'prem',c.close);
+  }
+  for(const i of S.income){
+    const k={Dividend:'div',Interest:'int','Capital Gain':'cg'}[i.type]||'oth';
+    add(i.date,k,n(i.amt));
+  }
+  for(const g of ledger().gains) add(g.date,'cg',g.gain);
+  rows.forEach(r=>r.total=r.prem+r.div+r.int+r.cg+r.oth);
+  return rows;
+}
+
+function coverage(){
+  const open=S.trades.filter(t=>isOpt(t)&&t.status==='Open');
+  const puts=open.filter(t=>t.type==='Sell Put').map(t=>({t,need:n(t.strike)*100*Math.abs(n(t.qty)),c:calc(t)})).sort((a,b)=>dnum(a.t.expiry)-dnum(b.t.expiry));
+  const committed=puts.reduce((s,x)=>s+x.need,0);
+  const {H}=ledger();
+  const callsBy={};
+  open.filter(t=>t.type==='Sell Call').forEach(t=>{(callsBy[t.ticker]=callsBy[t.ticker]||[]).push(t)});
+  const calls=Object.entries(callsBy).map(([tk,arr])=>{
+    const need=arr.reduce((s,t)=>s+100*Math.abs(n(t.qty)),0), held=Math.max(0,(H[tk]||{}).sh||0);
+    return {tk,arr,need,held,ok:held>=need};
+  });
+  const stale=open.filter(t=>t.expiry&&t.expiry<today());
+  const soon=open.filter(t=>{const d=dayDiff(today(),t.expiry);return d>=0&&d<=n(S.set.alertDays||7)}).sort((a,b)=>dnum(a.expiry)-dnum(b.expiry));
+  const bal=n(S.set.cash)-committed;
+  return {puts,committed,calls,stale,soon,bal};
+}
+
+/* ===== CAPITAL & HISTORY ===== */
+// Capital at a date: sum of capital log (deposits + / withdrawals -) up to that date; falls back to fixed capital in Settings
+function capitalAt(d){
+  if(S.capLog.length) return S.capLog.filter(c=>c.date<=d).reduce((s,c)=>s+n(c.amt),0);
+  return n(S.set.capital);
+}
+const monthEnd=(y,m)=>`${y}-${String(m+1).padStart(2,'0')}-${String(new Date(y,m+1,0).getDate()).padStart(2,'0')}`;
+function firstDate(){
+  const ds=S.trades.map(t=>t.date).concat(S.income.map(i=>i.date),S.capLog.map(c=>c.date)).filter(Boolean).sort();
+  return ds[0]||today();
+}
+function dataYears(){const y0=+firstDate().slice(0,4),y1=Math.max(new Date().getFullYear(),...S.trades.map(t=>+t.date.slice(0,4)));const a=[];for(let y=y0;y<=y1;y++)a.push(y);return a;}
+// Month-by-month with capital and ROI, inception → current month
+function monthSeries(){
+  const f=firstDate(), fy=+f.slice(0,4), fm=+f.slice(5,7)-1, now=new Date(), cy=now.getFullYear(), cm=now.getMonth();
+  const out=[];
+  for(const y of dataYears()){
+    const rows=monthly(y);
+    rows.forEach(r=>{
+      const before=y<fy||(y===fy&&r.m<fm), after=y>cy||(y===cy&&r.m>cm);
+      if(before||(after&&!r.total))return;
+      const cap=capitalAt(monthEnd(y,r.m));
+      out.push(Object.assign({y,cap,roi:cap>0?r.total/cap:NaN},r));
+    });
+  }
+  return out;
+}
+function history(){
+  const ms=monthSeries(), years={};
+  ms.forEach(r=>{const Y=years[r.y]||(years[r.y]={y:r.y,prem:0,div:0,int:0,cg:0,oth:0,total:0,caps:[],months:0,twr:1});
+    ['prem','div','int','cg','oth','total'].forEach(k=>Y[k]+=r[k]);Y.months++;if(r.cap>0){Y.caps.push(r.cap);Y.twr*=1+r.roi;}});
+  let cum=0;
+  const list=Object.values(years).sort((a,b)=>a.y-b.y).map(Y=>{
+    Y.avgCap=Y.caps.length?Y.caps.reduce((a,b)=>a+b,0)/Y.caps.length:0;
+    Y.roi=Y.avgCap?Y.total/Y.avgCap:NaN; Y.ann=Y.avgCap&&Y.months?Y.roi*12/Y.months:NaN;
+    Y.twr=Y.caps.length?Y.twr-1:NaN; cum+=Y.total; Y.cum=cum; return Y;});
+  const capped=ms.filter(r=>r.cap>0), nM=ms.length;
+  const total=ms.reduce((s,r)=>s+r.total,0);
+  const avgCap=capped.length?capped.reduce((s,r)=>s+r.cap,0)/capped.length:0;
+  const twrProd=capped.reduce((p,r)=>p*(1+r.roi),1);
+  return {list,total,nM,avgCap,since:firstDate(),
+    simpleAnn:avgCap&&nM?total/avgCap*12/nM:NaN,
+    twrTotal:capped.length?twrProd-1:NaN,
+    twrAnn:capped.length?Math.pow(twrProd,12/capped.length)-1:NaN};
+}
+
+/* ================= RENDER ================= */
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render();};
+function render(){
+  document.getElementById('tickList').innerHTML=[...new Set(S.trades.map(t=>t.ticker).concat(S.income.map(i=>i.ticker)).filter(Boolean))].sort().map(t=>`<option value="${esc(t)}">`).join('');
+  const M=document.getElementById('main');
+  M.innerHTML=({dash:vDash,trades:vTrades,cover:vCover,hold:vHold,ticker:vTicker,income:vIncome,monthly:vMonthly,history:vHistory,settings:vSettings}[view])();
+  if(view==='settings') bindSettings();
+}
+
+function kpi(lbl,val,note='',cls=''){return `<div class="card kpi ${cls}"><div class="lbl">${lbl}</div><div class="val">${val}</div>${note?`<div class="note">${note}</div>`:''}</div>`}
+
+function vDash(){
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  const rows=monthly(y), cur=rows[m], ytd=rows.slice(0,m+1).reduce((s,r)=>s+r.total,0);
+  const cv=coverage(), cap=capitalAt(today()), hs=history();
+  const yh=hs.list.find(r=>r.y===y), roiPA=yh?yh.ann:NaN;
+  const openCnt=S.trades.filter(t=>isOpt(t)&&t.status==='Open').length;
+  let h=`<div class="grid cards">
+    ${kpi(`${MON[m]} ${y} — month to date`,usd(cur.total),`Premiums ${usd(cur.prem)} · Div ${usd(cur.div)} · Int ${usd(cur.int)} · Gains ${usd(cur.cg)}`,'k-green')}
+    ${kpi(`${y} year to date`,usd(ytd),`≈ S${usd(ytd*n(S.set.fx))} at ${n(S.set.fx)}`)}
+    ${kpi(`${y} ROI on capital`,isFinite(roiPA)?pct(roiPA)+' p.a.':'—',cap?`Capital ${usd(cap,0)} · ${MON[m]} ROI ${pct(cur.total/cap)}`:'Set capital in Settings')}
+    ${kpi('Since inception',usd(hs.total),`From ${fd(hs.since)} · ${isFinite(hs.twrAnn)?pct(hs.twrAnn)+' p.a. (time-weighted)':'set capital for ROI'}`,'k-green')}
+    ${kpi('Cash committed (puts)',usd(cv.committed),`${cv.puts.length} open put(s) · ${openCnt} open option(s)`,'k-yellow')}
+    ${kpi(cv.bal>=0?'Balance after exercise':'SHORTFALL if exercised',usd(cv.bal),`Cash in IBKR ${usd(n(S.set.cash))}`,cv.bal>=0?'k-cyan':'k-red')}
+  </div>`;
+  h+=`<div class="section">${alerts(cv)}</div>`;
+  h+=`<div class="grid section" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))">
+    <div class="card"><h3>Expiring within ${n(S.set.alertDays)} days</h3>${cv.soon.length?miniTable(cv.soon):'<div class="hint">Nothing expiring soon.</div>'}</div>
+    <div class="card"><h3>${y} monthly returns</h3>${barChart(rows)}</div>
+  </div>`;
+  if(!S.trades.length&&!S.income.length) h+=`<div class="card section empty">No entries yet. Tap <b>+ Option / Stock</b> to log your first trade, or <button class="btn sm" onclick="loadSample()">load sample data</button> to try it out.</div>`;
+  return h;
+}
+function alerts(cv){
+  let a='';
+  if(cv.bal<0) a+=`<div class="margin">MARGIN CALL RISK — short ${usd(-cv.bal)} if all puts are assigned</div><div style="height:8px"></div>`;
+  cv.calls.filter(c=>!c.ok).forEach(c=>a+=`<div class="alert red">⚠ ${esc(c.tk)}: covered calls need ${c.need} shares but you hold ${c.held}. ${c.need-c.held} shares uncovered.</div>`);
+  if(cv.stale.length) a+=`<div class="alert amber">${cv.stale.length} option(s) are past expiry but still "Open" — update to Expired / Assigned: ${cv.stale.map(t=>`<a href="#" onclick="openTrade('${t.id}');return false">${esc(t.ticker)} ${t.strike} ${t.type.split(' ')[1]}</a>`).join(', ')}</div>`;
+  if(!a) a=`<div class="alert green">✓ All open puts are cash-covered and all calls are share-covered.</div>`;
+  return a;
+}
+function miniTable(list){
+  return `<table><tr><th class="l">Ticker</th><th class="l">Type</th><th>Strike</th><th>Expiry</th><th>Days</th><th>Cash/Shares</th></tr>${list.map(t=>{const d=dayDiff(today(),t.expiry);return `<tr onclick="openTrade('${t.id}')" style="cursor:pointer"><td class="l"><b>${esc(t.ticker)}</b></td><td class="l">${t.type}</td><td>${usd(n(t.strike))}</td><td>${fd(t.expiry)}</td><td>${d}</td><td>${t.type==='Sell Put'?usd(n(t.strike)*100*n(t.qty),0):(100*n(t.qty))+' sh'}</td></tr>`}).join('')}</table>`;
+}
+function barChart(rows){
+  const mx=Math.max(1,...rows.map(r=>Math.abs(r.total)));
+  return `<div style="display:flex;align-items:flex-end;gap:6px;height:160px;padding-top:10px">${rows.map(r=>{const hgt=Math.abs(r.total)/mx*130;return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${MON[r.m]}: ${usd(r.total)}"><div style="font-size:10px;color:var(--muted);margin-bottom:2px">${r.total?Math.round(r.total).toLocaleString():''}</div><div style="width:100%;max-width:28px;height:${hgt}px;background:${r.total<0?'var(--red)':'#2f7d46'};border-radius:4px 4px 0 0"></div><div style="font-size:11px;margin-top:4px">${MON[r.m]}</div></div>`}).join('')}</div>`;
+}
+
+function filtered(){
+  return S.trades.filter(t=>(!F.ticker||t.ticker===F.ticker)&&(!F.status||t.status===F.status)&&(!F.type||t.type===F.type)&&(!F.month||ym(t.date)===F.month))
+    .sort((a,b)=>dnum(b.date)-dnum(a.date)||(b.ts||0)-(a.ts||0));
+}
+function setF(k,v){F[k]=v;render();}
+function vTrades(){
+  const ticks=[...new Set(S.trades.map(t=>t.ticker))].sort();
+  const months=[...new Set(S.trades.map(t=>ym(t.date)))].sort().reverse();
+  const list=filtered();
+  let tot={prem:0,cap:0};
+  const rows=list.map(t=>{
+    const c=calc(t);
+    if(isOpt(t)){tot.prem+=c.net;}
+    const opt=isOpt(t);
+    const muted=!['Open','Bought'].includes(t.status);
+    return `<tr class="${muted?'muted':''}" onclick="openTrade('${t.id}')" style="cursor:pointer">
+      <td>${fd(t.date)}</td><td class="l"><b style="color:var(--ink)">${esc(t.ticker)}</b></td><td class="l">${esc(t.company)}</td><td class="l">${t.type}</td>
+      <td>${usd(n(t.strike))}</td><td>${opt?fd(t.expiry):''}</td><td>${opt?usd(n(t.premium)):''}</td><td>${opt?c.days:''}</td>
+      <td>${opt?n(t.qty):n(t.qty)+' sh'}</td>
+      <td class="roi">${opt?usd(c.net):''}</td><td class="roi">${opt?pct(c.roiDay):''}</td><td class="roi">${opt?pct(c.roiMth):''}</td><td class="roi">${opt?pct(c.roiYr):''}</td>
+      <td class="l">${statusTag(t)}</td><td>${opt&&t.status==='Open'?(c.daysLeft<0?'<span class="tag t-bad">past</span>':c.daysLeft+'d'):''}</td>
+      <td>${opt?usd(c.capital,0):usd(c.capital,0)}</td></tr>`;
+  }).join('');
+  const sel=(k,opts,lbl)=>`<select onchange="setF('${k}',this.value)"><option value="">${lbl}</option>${opts.map(o=>`<option ${F[k]===o?'selected':''} value="${o}">${o}</option>`).join('')}</select>`;
+  const ok=list.filter(isOpt).filter(t=>isSell(t));
+  const avgD=ok.length?ok.reduce((s,t)=>s+(calc(t).roiDay||0),0)/ok.length:NaN;
+  return `<div class="toolbar"><h2>Options &amp; Stocks</h2>
+    ${sel('ticker',ticks,'All tickers')}${sel('type',['Sell Put','Sell Call','Buy Put','Buy Call','Buy Stock','Sell Stock'],'All types')}${sel('status',STATUS_OPT.concat(STATUS_STK),'All status')}${sel('month',months,'All months')}
+    <span class="sp"></span><button class="btn pri" onclick="openTrade()">+ Add</button></div>
+    ${list.length?`<div class="tablewrap"><table>
+    <tr><th>Date</th><th class="l">Ticker</th><th class="l">Company</th><th class="l">Option Type</th><th>Strike / Price</th><th>Expiry</th><th>Premium</th><th>Days to Expiry</th><th>Contracts</th>
+    <th class="roi">Net Premium</th><th class="roi">ROI / Day</th><th class="roi">ROI / Mth</th><th class="roi">Annual ROI</th><th class="l">Status</th><th>Left</th><th>Capital / Cost</th></tr>
+    ${rows}
+    <tr class="total"><td colspan="9" class="l">Total net premium (${list.filter(isOpt).length} options) · average of sold options</td><td class="roi">${usd(tot.prem)}</td><td class="roi">${pct(avgD,3)}</td><td class="roi">${pct(avgD*30)}</td><td class="roi">${pct(avgD*n(S.set.basis))}</td><td colspan="3"></td></tr>
+    </table></div>`:'<div class="card empty">No entries match.</div>'}
+    <div class="hint" style="margin-top:8px">ROI / Day = (premium − fees) ÷ (strike × 100 × contracts) ÷ days to expiry. ROI / Mth = × 30. Annual = × ${n(S.set.basis)}. Net premium deducts fees and any buy-back cost. Tap a row to edit.</div>`;
+}
+function statusTag(t){
+  const c={Open:'t-open',Assigned:'t-assigned',Expired:'t-expired',Closed:'t-closed',Rolled:'t-closed',Bought:'t-open',Sold:'t-closed'}[t.status]||'';
+  return `<span class="tag ${c}">${t.status}</span>`;
+}
+
+function vCover(){
+  const cv=coverage();
+  let h=`<div class="grid cards">
+    ${kpi('Cash in IBKR (USD)',`<input class="inl" style="width:140px;font-size:18px" type="number" value="${n(S.set.cash)}" onchange="S.set.cash=n(this.value);save();render()">`,'Update from IBKR whenever it changes')}
+    ${kpi('Standby USD if exercised',usd(cv.committed),'Opt committed — all open sold puts','k-yellow')}
+    ${kpi('+ Bal / − Shortfall',usd(cv.bal),cv.bal>=0?'Fully cash-covered':'Not enough cash if all puts assign',cv.bal>=0?'k-cyan':'k-red')}
+  </div><div class="section">${alerts(cv)}</div>`;
+  h+=`<div class="section toolbar"><h2>Open sold puts — amount to stand by</h2></div>`;
+  h+=cv.puts.length?`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th>Strike</th><th>Contracts</th><th>Expiry</th><th>Days left</th><th class="roi">Amt to Standby</th><th>Running total</th><th class="l">Covered?</th></tr>${(()=>{let run=0;return cv.puts.map(x=>{run+=x.need;const ok=run<=n(S.set.cash);return `<tr onclick="openTrade('${x.t.id}')" style="cursor:pointer"><td class="l"><b>${esc(x.t.ticker)}</b></td><td>${usd(n(x.t.strike))}</td><td>${n(x.t.qty)}</td><td>${fd(x.t.expiry)}</td><td>${x.c.daysLeft}</td><td class="roi">${usd(x.need)}</td><td>${usd(run)}</td><td class="l"><span class="tag ${ok?'t-ok':'t-bad'}">${ok?'Covered':'Shortfall'}</span></td></tr>`}).join('')})()}
+  <tr class="total"><td class="l" colspan="5">Total committed</td><td class="roi">${usd(cv.committed)}</td><td colspan="2"></td></tr></table></div>`:'<div class="card empty">No open sold puts.</div>';
+  h+=`<div class="section toolbar"><h2>Open sold calls — shares required</h2></div>`;
+  h+=cv.calls.length?`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th>Calls open</th><th>Shares needed</th><th>Shares held</th><th class="l">Covered?</th><th class="l">Expiries</th></tr>${cv.calls.map(c=>`<tr><td class="l"><b>${esc(c.tk)}</b></td><td>${c.arr.reduce((s,t)=>s+n(t.qty),0)}</td><td>${c.need}</td><td>${c.held}</td><td class="l"><span class="tag ${c.ok?'t-ok':'t-bad'}">${c.ok?'Covered':'UNCOVERED '+(c.need-c.held)}</span></td><td class="l">${c.arr.map(t=>fd(t.expiry)+' @ '+usd(n(t.strike))).join(', ')}</td></tr>`).join('')}</table></div>`:'<div class="card empty">No open sold calls.</div>';
+  return h;
+}
+
+/* ===== BY TICKER ===== */
+let TF={from:'',to:'',sel:''};
+const inRange=d=>d&&(!TF.from||d>=TF.from)&&(!TF.to||d<=TF.to);
+// Premium cash events: opening premium (minus fees) on trade date, buy-back on close date
+function premEvents(){
+  const ev=[];
+  for(const t of S.trades) if(isOpt(t)){const c=calc(t);ev.push({d:t.date,tk:t.ticker,v:c.gross-n(t.fees),t});if(c.close)ev.push({d:t.closeDate||t.expiry,tk:t.ticker,v:c.close,t,bb:1});}
+  return ev;
+}
+function tickerStats(){
+  const T={}, g=k=>T[k]||(T[k]={tk:k,company:'',prem:0,opts:0,puts:0,calls:0,assigned:0,open:0,div:0,cg:0,first:'',last:'',years:{},roiSum:0,roiN:0});
+  for(const e of premEvents()) if(inRange(e.d)){const x=g(e.tk);x.prem+=e.v;const y=e.d.slice(0,4);x.years[y]=(x.years[y]||0)+e.v;}
+  for(const t of S.trades) if(isOpt(t)&&inRange(t.date)){const x=g(t.ticker);x.company=x.company||t.company;x.opts++;
+    if(t.type==='Sell Put')x.puts++;if(t.type==='Sell Call')x.calls++;if(t.status==='Assigned')x.assigned++;if(t.status==='Open')x.open++;
+    if(!x.first||t.date<x.first)x.first=t.date;if(!x.last||t.date>x.last)x.last=t.date;
+    const c=calc(t);if(isFinite(c.roiDay)){x.roiSum+=c.roiDay;x.roiN++;}}
+  for(const i of S.income) if(i.ticker&&inRange(i.date)){const x=g(i.ticker);if(i.type==='Dividend')x.div+=n(i.amt);else if(i.type==='Capital Gain')x.cg+=n(i.amt);}
+  for(const gn of ledger().gains) if(inRange(gn.date)) g(gn.ticker).cg+=gn.gain;
+  for(const t of S.trades) if(T[t.ticker]&&!T[t.ticker].company&&t.company)T[t.ticker].company=t.company;
+  return Object.values(T).map(x=>Object.assign(x,{total:x.prem+x.div+x.cg,avgRoi:x.roiN?x.roiSum/x.roiN:NaN}));
+}
+function setTF(k,v){TF[k]=v;render();}
+function quickRange(r){const y=new Date().getFullYear();
+  if(r==='all'){TF.from='';TF.to='';}else if(r==='ytd'){TF.from=`${y}-01-01`;TF.to='';}else if(r==='ly'){TF.from=`${y-1}-01-01`;TF.to=`${y-1}-12-31`;}
+  else if(r==='12m'){const d=new Date();d.setFullYear(d.getFullYear()-1);TF.from=d.toISOString().slice(0,10);TF.to='';}
+  render();}
+function vTicker(){
+  const st=tickerStats().sort((a,b)=>b.prem-a.prem);
+  const yrs=[...new Set(st.flatMap(x=>Object.keys(x.years)))].sort();
+  const tot=st.reduce((a,x)=>{a.prem+=x.prem;a.div+=x.div;a.cg+=x.cg;a.total+=x.total;a.opts+=x.opts;yrs.forEach(y=>a.y[y]=(a.y[y]||0)+(x.years[y]||0));return a},{prem:0,div:0,cg:0,total:0,opts:0,y:{}});
+  const rangeTxt=TF.from||TF.to?`${TF.from?fd(TF.from):'start'} → ${TF.to?fd(TF.to):'today'}`:'All time';
+  let h=`<div class="toolbar"><h2>Premiums by ticker</h2>
+    <label class="hint">From <input type="date" value="${TF.from}" onchange="setTF('from',this.value)"></label>
+    <label class="hint">To <input type="date" value="${TF.to}" onchange="setTF('to',this.value)"></label>
+    <button class="btn sm" onclick="quickRange('all')">All time</button><button class="btn sm" onclick="quickRange('ytd')">This year</button><button class="btn sm" onclick="quickRange('ly')">Last year</button><button class="btn sm" onclick="quickRange('12m')">Last 12 months</button>
+    <span class="sp"></span><select onchange="setTF('sel',this.value)"><option value="">Look up a ticker…</option>${st.map(x=>`<option ${TF.sel===x.tk?'selected':''}>${esc(x.tk)}</option>`).join('')}</select></div>
+    <div class="hint" style="margin-bottom:8px">Period: <b>${rangeTxt}</b> · tap a ticker for its full history</div>`;
+  if(!st.length) return h+'<div class="card empty">No option trades in this period.</div>';
+  if(TF.sel) h+=tickerDetail(TF.sel);
+  h+=`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th class="l">Company</th><th>Options</th><th>Puts</th><th>Calls</th><th>Assigned</th><th>Open</th><th>First</th><th>Last</th><th class="roi">Total premium (net)</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Avg ROI / mth</th><th>Dividends</th><th>Capital gains</th><th class="roi">Total income</th></tr>
+  ${st.map(x=>`<tr style="cursor:pointer" onclick="setTF('sel','${x.tk}');window.scrollTo(0,0)"><td class="l"><b>${esc(x.tk)}</b></td><td class="l">${esc(x.company)}</td><td>${x.opts}</td><td>${x.puts}</td><td>${x.calls}</td><td>${x.assigned}</td><td>${x.open}</td><td>${fd(x.first)}</td><td>${fd(x.last)}</td><td class="roi"><b>${usd(x.prem)}</b></td>${yrs.map(y=>`<td>${x.years[y]?usd(x.years[y]):''}</td>`).join('')}<td>${pct(x.avgRoi*30)}</td><td>${x.div?usd(x.div):''}</td><td class="${x.cg<0?'neg':''}">${x.cg?usd(x.cg):''}</td><td class="roi"><b>${usd(x.total)}</b></td></tr>`).join('')}
+  <tr class="total"><td class="l" colspan="2">All tickers</td><td>${tot.opts}</td><td colspan="6"></td><td class="roi">${usd(tot.prem)}</td>${yrs.map(y=>`<td>${usd(tot.y[y]||0)}</td>`).join('')}<td></td><td>${usd(tot.div)}</td><td>${usd(tot.cg)}</td><td class="roi">${usd(tot.total)}</td></tr></table></div>
+  <div class="hint" style="margin-top:8px">Total premium is net of fees and buy-back costs. Avg ROI / mth is the average of the sold options' monthly ROI. Dividends count when the dividend entry has the ticker filled in.</div>`;
+  return h;
+}
+function tickerDetail(tk){
+  const x=tickerStats().find(s=>s.tk===tk); if(!x) return '';
+  const ev=premEvents().filter(e=>e.tk===tk&&inRange(e.d)).sort((a,b)=>dnum(a.d)-dnum(b.d));
+  let run=0;
+  const rows=ev.map(e=>{run+=e.v;const t=e.t;return `<tr style="cursor:pointer" onclick="openTrade('${t.id}')"><td>${fd(e.d)}</td><td class="l">${e.bb?'Buy-back ('+t.type+')':t.type}</td><td>${usd(n(t.strike))}</td><td>${fd(t.expiry)}</td><td>${e.bb?usd(n(t.closePrice)):usd(n(t.premium))}</td><td>${n(t.qty)}</td><td class="l">${statusTag(t)}</td><td class="roi ${e.v<0?'neg':''}">${usd(e.v)}</td><td>${usd(run)}</td></tr>`}).join('');
+  const yrs=Object.keys(x.years).sort();
+  return `<div class="card" style="margin-bottom:14px;border-color:#a7cfa9">
+    <div class="toolbar"><h2>${esc(tk)} ${x.company?'· '+esc(x.company):''}</h2><span class="sp"></span><button class="btn sm" onclick="exportTicker('${tk}')">⬇ Excel for ${esc(tk)}</button><button class="btn sm" onclick="setTF('sel','')">✕ Close</button></div>
+    <div class="grid cards" style="margin-bottom:12px">
+      ${kpi('Total premium collected',usd(x.prem),`${x.opts} options · ${fd(x.first)} – ${fd(x.last)}`,'k-green')}
+      ${kpi('Dividends',usd(x.div))}${kpi('Capital gains',usd(x.cg))}${kpi('Total income from '+esc(tk),usd(x.total),isFinite(x.avgRoi)?'Avg ROI '+pct(x.avgRoi*30)+' / mth':'')}
+    </div>
+    ${yrs.length>1?`<div class="hint" style="margin-bottom:8px">By year: ${yrs.map(y=>`<b>${y}</b> ${usd(x.years[y])}`).join(' · ')}</div>`:''}
+    <div class="tablewrap" style="max-height:360px"><table><tr><th>Date</th><th class="l">Type</th><th>Strike</th><th>Expiry</th><th>Premium / sh</th><th>Contracts</th><th class="l">Status</th><th class="roi">Amount</th><th>Running total</th></tr>${rows}</table></div></div>`;
+}
+function exportTicker(tk){
+  if(typeof XLSX==='undefined'){toast('Excel library not loaded');return;}
+  let run=0;const rows=premEvents().filter(e=>e.tk===tk&&inRange(e.d)).sort((a,b)=>dnum(a.d)-dnum(b.d)).map(e=>{run+=e.v;const t=e.t;return {'Date':e.d,'Type':e.bb?'Buy-back ('+t.type+')':t.type,'Strike':n(t.strike),'Expiry':t.expiry,'Premium / Buy-back per share':e.bb?n(t.closePrice):n(t.premium),'Contracts':n(t.qty),'Status':t.status,'Amount (USD)':+e.v.toFixed(2),'Running Total':+run.toFixed(2)}});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),tk.slice(0,31));XLSX.writeFile(wb,`${tk}-premiums-${today()}.xlsx`);
+}
+// Position for a ticker currently held: premiums & dividends since the last time shares went to zero (this cycle)
+function position(tk){
+  const {H}=ledger(), h=H[tk]; if(!h||h.sh<=0) return null;
+  const since=h.lastExit||'';
+  const opts=S.trades.filter(t=>t.ticker===tk&&isOpt(t)&&t.date>since);
+  const prem=opts.reduce((s,t)=>s+calc(t).net,0);
+  const div=S.income.filter(i=>i.ticker===tk&&i.type==='Dividend'&&i.date>since).reduce((s,i)=>s+n(i.amt),0);
+  const start=[h.first].concat(opts.map(t=>t.date)).filter(Boolean).sort()[0];
+  const m=S.tick[tk]||{};
+  return {tk,sh:h.sh,cost:h.cost,avg:h.cost/h.sh,prem,div,start,acquired:h.first,opts:opts.length,
+    breakeven:(h.cost-prem-div)/h.sh,target:n(m.target),price:n(m.price),sellDate:m.sellDate||'',wantRoi:m.wantRoi!=null?n(m.wantRoi):10};
+}
+function planAt(P,px,sellDate){
+  const days=Math.max(1,dayDiff(P.start,sellDate||today()));
+  const cap=(px-P.avg)*P.sh, total=cap+P.prem+P.div, roi=total/P.cost;
+  return {cap,total,roi,days,ann:roi*n(S.set.basis||360)/days,proceeds:px*P.sh};
+}
+const priceForRoi=(P,r)=>(P.cost*(1+r)-P.prem-P.div)/P.sh;
+function setTickS(tk,k,v){S.tick[tk]=S.tick[tk]||{};S.tick[tk][k]=v;save();render();}
+function sellNow(tk){
+  const P=position(tk);if(!P)return;openTrade();
+  $('t_type').value='Sell Stock';fillStatus('Sell Stock');$('t_ticker').value=tk;
+  const c=S.trades.find(t=>t.ticker===tk&&t.company);$('t_company').value=c?c.company:'';
+  $('t_strike').value=P.target||P.price||'';$('t_qty').value=P.sh;$('t_date').value=P.sellDate&&P.sellDate>=today()?today():today();formMode();
+}
+function vHold(){
+  const {H,gains}=ledger(), prem=premiumByTicker();
+  const ticks=[...new Set(Object.keys(H).concat(Object.keys(prem)))].sort();
+  const held=ticks.filter(tk=>(H[tk]||{}).sh>0);
+  const rows=ticks.map(tk=>{
+    const h=H[tk]||{sh:0,cost:0,realised:0,first:''}, P=position(tk), m=S.tick[tk]||{};
+    const px=n(m.price), tgt=n(m.target);
+    const unreal=P&&px?(px-P.avg)*P.sh:NaN;
+    const pl=P&&tgt?planAt(P,tgt,P.sellDate):null;
+    return `<tr><td class="l"><b>${esc(tk)}</b></td><td>${h.sh>0?h.sh:0}</td><td>${P?usd(P.avg):''}</td><td>${P?usd(P.cost):''}</td><td class="roi">${usd(P?P.prem:prem[tk]||0)}</td><td>${P?usd(P.breakeven):''}</td>
+      <td>${P?`<input class="inl" type="number" step="0.01" value="${px||''}" placeholder="price" onchange="setTick('${tk}','price',this.value)">`:''}</td>
+      <td class="${unreal<0?'neg':'pos'}">${isFinite(unreal)?usd(unreal):''}</td>
+      <td>${P?usd(tgt||0):''}</td><td>${pl?usd(pl.total):''}</td><td class="roi">${pl?pct(pl.roi):''}</td><td class="roi">${pl?pct(pl.ann):''}</td>
+      <td>${P?dayDiff(P.acquired,today()):''}</td><td class="${h.realised<0?'neg':'pos'}">${h.realised?usd(h.realised):''}</td></tr>`;
+  }).join('');
+  let out=`<div class="toolbar"><h2>Holdings &amp; effective cost</h2></div>
+  ${ticks.length?`<div class="tablewrap"><table><tr><th class="l">Ticker</th><th>Shares</th><th>Avg cost</th><th>Total nett cost</th><th class="roi">Premiums (this position)</th><th>Break-even / sh</th><th>Current $</th><th>Unrealised P&amp;L</th><th>Target</th><th>Profit at target</th><th class="roi">ROI at target</th><th class="roi">Annualised</th><th>Days held</th><th>Realised gains</th></tr>${rows}</table></div>`:'<div class="card empty">No holdings yet. Shares appear here when a put is Assigned or you log a stock buy.</div>'}`;
+  if(held.length){
+    out+=`<div class="section toolbar"><h2>Sell planner — assigned &amp; held stocks</h2></div><div class="grid plangrid">${held.map(planCard).join('')}</div>`;
+  }
+  out+=`<div class="hint" style="margin-top:8px">Shares are added when a sold put is marked Assigned (at the strike) and removed when a sold call is Assigned. "This position" counts premiums and dividends since you last held zero shares of that ticker, so an old, closed cycle isn't double-counted. Break-even = (cost − premiums − dividends) ÷ shares. ROI = (capital profit + premiums + dividends) ÷ total cost; annualised over days since the position began (first put sold), using ${n(S.set.basis)} days a year.</div>`;
+  if(gains.length) out+=`<div class="section toolbar"><h2>Realised capital gains (auto)</h2></div><div class="tablewrap"><table><tr><th>Date</th><th class="l">Ticker</th><th class="l">How</th><th>Shares</th><th>Avg cost</th><th>Sold at</th><th class="roi">Gain</th></tr>${gains.slice().reverse().map(g=>`<tr><td>${fd(g.date)}</td><td class="l"><b>${esc(g.ticker)}</b></td><td class="l">${g.how}</td><td>${g.shares}</td><td>${usd(g.avgCost)}</td><td>${usd(g.sellPx)}</td><td class="roi ${g.gain<0?'neg':''}">${usd(g.gain)}</td></tr>`).join('')}</table></div>`;
+  return out;
+}
+function planCard(tk){
+  const P=position(tk), sd=P.sellDate||today();
+  const T=P.target?planAt(P,P.target,sd):null, C=P.price?planAt(P,P.price,today()):null;
+  const want=P.wantRoi/100, need=priceForRoi(P,want);
+  const ladder=[0,0.05,0.10,0.15,0.20,0.30].map(r=>{const px=r?priceForRoi(P,r):P.breakeven,x=planAt(P,px,sd);return `<tr><td class="l">${r?pct(r,0)+' total ROI':'Break-even'}</td><td><b>${usd(px)}</b></td><td>${P.price?pct(px/P.price-1,1):''}</td><td>${usd(x.total)}</td><td class="roi">${pct(x.ann)}</td><td><button class="btn sm" onclick="setTick('${tk}','target','${px.toFixed(2)}')">Use</button></td></tr>`}).join('');
+  const bigNum=(l,v,cls='')=>`<div><div class="hint">${l}</div><div style="font-size:18px;font-weight:700" class="${cls}">${v}</div></div>`;
+  return `<div class="card" style="border-color:#a7cfa9">
+    <div class="toolbar"><h2>${esc(tk)}</h2><span class="hint">${P.sh} shares · avg cost ${usd(P.avg)} · position since ${fd(P.start)} (${P.opts} option${P.opts===1?'':'s'})</span></div>
+    <div class="fgrid f4">
+      <label>Target price to sell<input type="number" step="0.01" value="${P.target||''}" placeholder="e.g. 45" onchange="setTick('${tk}','target',this.value)" style="font-weight:700;color:var(--blue)"></label>
+      <label>Planned sell date<input type="date" value="${P.sellDate}" onchange="setTickS('${tk}','sellDate',this.value)"></label>
+      <label>Current price<input type="number" step="0.01" value="${P.price||''}" placeholder="optional" onchange="setTick('${tk}','price',this.value)"></label>
+      <label>ROI I want (%)<input type="number" step="0.5" value="${P.wantRoi}" onchange="setTick('${tk}','wantRoi',this.value)"></label>
+    </div>
+    <div class="g4" style="margin-top:12px;background:#f6f8f4;border-radius:10px;padding:10px">
+      ${bigNum('Total nett cost',usd(P.cost))}${bigNum('Premiums collected',usd(P.prem))}${bigNum('Dividends',usd(P.div))}${bigNum('Break-even price',usd(P.breakeven))}
+    </div>
+    ${T?`<div style="margin-top:12px;border:2px solid var(--blue);border-radius:10px;padding:12px">
+      <div class="hint" style="font-weight:700;color:var(--blue)">IF SOLD AT ${usd(P.target)} ${P.sellDate?'ON '+fd(sd).toUpperCase():'TODAY'} (${T.days} days)</div>
+      <div class="g4" style="margin-top:8px">
+        ${bigNum('Profit on shares (excl. premiums)',usd(T.cap),T.cap<0?'neg':'')}${bigNum('Total (profit + premium + div)',usd(T.total),T.total<0?'neg':'pos')}
+        ${bigNum('ROI on cost',pct(T.roi),T.roi<0?'neg':'pos')}${bigNum('Annualised ROI',pct(T.ann),T.ann<0?'neg':'pos')}
+      </div>
+      <div class="hint" style="margin-top:6px">Sale proceeds ${usd(T.proceeds)}${P.price?` · target is ${pct(P.target/P.price-1,1)} ${P.target>=P.price?'above':'below'} current price`:''}</div>
+    </div>`:`<div class="alert amber" style="margin-top:12px">Enter a target price to see your profit and ROI.</div>`}
+    ${C?`<div class="hint" style="margin-top:8px">If sold today at current ${usd(P.price)}: total ${usd(C.total)} · ROI ${pct(C.roi)} · annualised ${pct(C.ann)}</div>`:''}
+    <div class="hint" style="margin-top:8px">To make <b>${pct(want,1)}</b> total ROI you need to sell at <b>${usd(need)}</b>${P.price?` (${pct(need/P.price-1,1)} vs current)`:''}. <button class="btn sm" onclick="setTick('${tk}','target','${need.toFixed(2)}')">Use as target</button></div>
+    <div style="margin-top:10px;overflow-x:auto"><table><tr><th class="l">Price ladder</th><th>Sell at</th><th>vs current</th><th>Total profit</th><th class="roi">Annualised</th><th></th></tr>${ladder}</table></div>
+    <div class="mfoot"><button class="btn pri" onclick="sellNow('${tk}')">Record sale…</button></div>
+  </div>`;
+}
+function setTick(tk,k,v){S.tick[tk]=S.tick[tk]||{};S.tick[tk][k]=n(v);save();render();}
+
+function vIncome(){
+  const list=S.income.slice().sort((a,b)=>dnum(b.date)-dnum(a.date));
+  const tot={};list.forEach(i=>tot[i.type]=(tot[i.type]||0)+n(i.amt));
+  return `<div class="toolbar"><h2>Dividends, interest &amp; other income</h2><span class="sp"></span><button class="btn pri" onclick="openIncome()">+ Add income</button></div>
+  <div class="grid cards" style="margin-bottom:12px">${['Dividend','Interest','Capital Gain','Other'].map(k=>kpi(k+' (all time)',usd(tot[k]||0))).join('')}</div>
+  ${list.length?`<div class="tablewrap"><table><tr><th>Date</th><th class="l">Type</th><th class="l">Ticker</th><th>Amount (USD)</th><th class="l">Notes</th></tr>${list.map(i=>`<tr onclick="openIncome('${i.id}')" style="cursor:pointer"><td>${fd(i.date)}</td><td class="l">${i.type}</td><td class="l">${esc(i.ticker)}</td><td>${usd(n(i.amt))}</td><td class="l">${esc(i.notes)}</td></tr>`).join('')}</table></div>`:'<div class="card empty">No dividends or interest logged yet.</div>'}`;
+}
+
+function vMonthly(){
+  const y=n(S.set.year)||new Date().getFullYear();
+  const rows=monthly(y).map(r=>Object.assign(r,{cap:capitalAt(monthEnd(y,r.m))})), fx=n(S.set.fx), cap=capitalAt(monthEnd(y,Math.min(11,y<new Date().getFullYear()?11:new Date().getMonth())));
+  const yh=history().list.find(r=>r.y===y)||{};
+  const T=rows.reduce((a,r)=>{['prem','div','int','cg','oth','total'].forEach(k=>a[k]+=r[k]);return a},{prem:0,div:0,int:0,cg:0,oth:0,total:0});
+  const years=dataYears();
+  return `<div class="toolbar"><h2>Monthly returns</h2><select onchange="S.set.year=+this.value;save();render()">${years.map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div class="tablewrap"><table><tr><th class="l">Month</th><th>Option premiums (net)</th><th>Dividends</th><th>Interest</th><th>Capital gains</th><th>Other</th><th class="roi">Total USD</th><th>Est. SGD</th><th>Capital</th><th class="roi">ROI on capital (mth)</th><th class="roi">Annualised</th></tr>
+  ${rows.map(r=>`<tr><td class="l">1–${new Date(y,r.m+1,0).getDate()} ${MON[r.m]} ${y}</td><td>${usd(r.prem)}</td><td>${usd(r.div)}</td><td>${usd(r.int)}</td><td>${usd(r.cg)}</td><td>${usd(r.oth)}</td><td class="roi"><b>${usd(r.total)}</b></td><td>S${usd(r.total*fx)}</td><td>${r.cap?usd(r.cap,0):'—'}</td><td class="roi">${r.cap?pct(r.total/r.cap):'—'}</td><td class="roi">${r.cap?pct(r.total/r.cap*12):'—'}</td></tr>`).join('')}
+  <tr class="total"><td class="l">Total ${y}</td><td>${usd(T.prem)}</td><td>${usd(T.div)}</td><td>${usd(T.int)}</td><td>${usd(T.cg)}</td><td>${usd(T.oth)}</td><td class="roi">${usd(T.total)}</td><td>S${usd(T.total*fx)}</td><td>${yh.avgCap?'avg '+usd(yh.avgCap,0):'—'}</td><td class="roi">${isFinite(yh.roi)?pct(yh.roi):'—'}</td><td class="roi">${isFinite(yh.ann)?pct(yh.ann)+' p.a.':'—'}</td></tr></table></div>
+  <div class="grid cards section">
+    ${kpi('Total USD',usd(T.total),'','k-green')}${kpi('Estimated SGD','S'+usd(T.total*fx),'at '+fx+' SGD per USD')}
+    ${kpi('R.O.I. on total capital',isFinite(yh.ann)?pct(yh.ann)+' p.a.':'—',yh.avgCap?'Avg capital '+usd(yh.avgCap,0):'Set capital in Settings')}
+    ${kpi('Total in IBKR (capital + earnings)',usd(cap+T.total))}
+  </div>
+  <div class="card section">${barChart(rows)}</div>
+  <div class="hint" style="margin-top:8px">Premiums are booked in the month the option was opened; buy-back costs in the month they were closed. Capital gains include auto-calculated gains from sold / called-away shares plus any manual entries.</div>`;
+}
+
+function vHistory(){
+  const h=history(), fx=n(S.set.fx);
+  if(!h.list.length) return '<div class="card empty">No history yet.</div>';
+  const yrs=(h.nM/12);
+  let out=`<div class="grid cards">
+    ${kpi('Investing since',fd(h.since),`${h.nM} months · ${yrs.toFixed(1)} years`)}
+    ${kpi('Total earnings since inception',usd(h.total),`≈ S${usd(h.total*fx)}`,'k-green')}
+    ${kpi('Time-weighted return',isFinite(h.twrAnn)?pct(h.twrAnn)+' p.a.':'—',isFinite(h.twrTotal)?pct(h.twrTotal)+' cumulative (monthly returns compounded)':'Add capital in Settings')}
+    ${kpi('Simple average return',isFinite(h.simpleAnn)?pct(h.simpleAnn)+' p.a.':'—',h.avgCap?'on average capital '+usd(h.avgCap,0):'')}
+  </div>
+  <div class="section toolbar"><h2>Year by year</h2></div>
+  <div class="tablewrap"><table><tr><th class="l">Year</th><th>Months</th><th>Option premiums</th><th>Dividends</th><th>Interest</th><th>Capital gains</th><th>Other</th><th class="roi">Total USD</th><th>Est. SGD</th><th>Avg capital</th><th class="roi">ROI for year</th><th class="roi">Annualised</th><th class="roi">Time-weighted</th><th>Cumulative USD</th></tr>
+  ${h.list.map(Y=>`<tr style="cursor:pointer" onclick="S.set.year=${Y.y};save();view='monthly';document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.v==='monthly'));render()"><td class="l"><b>${Y.y}</b></td><td>${Y.months}</td><td>${usd(Y.prem)}</td><td>${usd(Y.div)}</td><td>${usd(Y.int)}</td><td>${usd(Y.cg)}</td><td>${usd(Y.oth)}</td><td class="roi"><b>${usd(Y.total)}</b></td><td>S${usd(Y.total*fx)}</td><td>${Y.avgCap?usd(Y.avgCap,0):'—'}</td><td class="roi">${pct(Y.roi)}</td><td class="roi">${pct(Y.ann)}</td><td class="roi">${pct(Y.twr)}</td><td>${usd(Y.cum)}</td></tr>`).join('')}
+  <tr class="total"><td class="l">All years</td><td>${h.nM}</td><td>${usd(h.list.reduce((s,Y)=>s+Y.prem,0))}</td><td>${usd(h.list.reduce((s,Y)=>s+Y.div,0))}</td><td>${usd(h.list.reduce((s,Y)=>s+Y.int,0))}</td><td>${usd(h.list.reduce((s,Y)=>s+Y.cg,0))}</td><td>${usd(h.list.reduce((s,Y)=>s+Y.oth,0))}</td><td class="roi">${usd(h.total)}</td><td>S${usd(h.total*fx)}</td><td>${h.avgCap?usd(h.avgCap,0):'—'}</td><td class="roi">${isFinite(h.twrTotal)?pct(h.twrTotal):'—'}</td><td class="roi">${pct(h.simpleAnn)}</td><td class="roi">${pct(h.twrAnn)}</td><td>${usd(h.total)}</td></tr></table></div>
+  <div class="card section"><h3>Cumulative earnings</h3>${cumChart(h.list)}</div>
+  <div class="hint" style="margin-top:8px">Each month's ROI = that month's earnings ÷ capital at month end (from your capital log). Annualised = ROI for the year ÷ months × 12. Time-weighted compounds the monthly returns, so adding or withdrawing money doesn't distort it. Tap a year to see its months.</div>`;
+  return out;
+}
+function cumChart(list){
+  const mx=Math.max(1,...list.map(Y=>Math.abs(Y.cum)));
+  return `<div style="display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px">${list.map(Y=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:11px;color:var(--muted);margin-bottom:2px">${Math.round(Y.cum).toLocaleString()}</div><div style="width:100%;max-width:60px;height:${Math.abs(Y.cum)/mx*130}px;background:${Y.cum<0?'var(--red)':'#2f7d46'};border-radius:4px 4px 0 0"></div><div style="font-size:12px;margin-top:4px;font-weight:600">${Y.y}</div></div>`).join('')}</div>`;
+}
+function addCap(){
+  const d=$('c_date').value,a=n($('c_amt').value)*($('c_dir').value==='out'?-1:1);
+  if(!d||!a){toast('Enter a date and amount');return;}
+  S.capLog.push({id:uid(),date:d,amt:a,notes:$('c_notes').value.trim()});S.capLog.sort((x,y)=>dnum(x.date)-dnum(y.date));save();render();toast('Capital entry added');
+}
+function delCap(id){if(confirm('Remove this capital entry?')){S.capLog=S.capLog.filter(c=>c.id!==id);save();render();}}
+function capLogCard(){
+  let run=0;
+  return `<div class="card" style="grid-column:1/-1"><h3>Capital log — deposits &amp; withdrawals</h3>
+  <p class="hint">Record each time money goes into or out of the account, from your first deposit onwards. ROI for every month uses the capital you had at that time. ${S.capLog.length?'':'<b>While this is empty, the fixed "Total capital invested" above is used for every month.</b>'}</p>
+  <div class="toolbar"><input type="date" id="c_date" value="${today()}"><select id="c_dir"><option value="in">Deposit (+)</option><option value="out">Withdrawal (−)</option></select><input type="number" id="c_amt" placeholder="Amount USD" style="width:140px"><input id="c_notes" placeholder="Notes (optional)"><button class="btn pri" onclick="addCap()">Add</button></div>
+  ${S.capLog.length?`<div class="tablewrap" style="max-height:300px"><table><tr><th>Date</th><th>Amount</th><th>Capital after</th><th class="l">Notes</th><th></th></tr>${S.capLog.map(c=>{run+=n(c.amt);return `<tr><td>${fd(c.date)}</td><td class="${c.amt<0?'neg':'pos'}">${usd(n(c.amt))}</td><td>${usd(run)}</td><td class="l">${esc(c.notes)}</td><td><button class="btn sm danger" onclick="delCap('${c.id}')">✕</button></td></tr>`}).join('')}</table></div>`:''}
+  </div>`;
+}
+function vSettings(){
+  const s=S.set;
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">
+  <div class="card"><h3>Account settings</h3><div class="fgrid">
+    <label>Cash in IBKR (USD)<input id="s_cash" type="number" value="${s.cash}"></label>
+    <label>Total capital invested (USD)${S.capLog.length?' — using capital log below':''}<input id="s_capital" type="number" value="${s.capital}" ${S.capLog.length?'disabled':''}></label>
+    <label>SGD per USD<input id="s_fx" type="number" step="0.0001" value="${s.fx}"></label>
+    <label>Annualise using<select id="s_basis"><option value="360" ${s.basis==360?'selected':''}>360 days (matches your sheet)</option><option value="365" ${s.basis==365?'selected':''}>365 days</option></select></label>
+    <label>Text size<select onchange="setSize(+this.value)">${SIZES.map(z=>`<option value="${z.v}" ${n(S.set.zoom||1.2)===z.v?'selected':''}>${z.l}</option>`).join('')}</select></label>
+    <label>Expiry alert window (days)<input id="s_alert" type="number" value="${s.alertDays}"></label>
+  </div><div class="mfoot"><button class="btn pri" id="s_save">Save settings</button></div></div>
+  <div class="card"><h3>About</h3><p class="hint">What this app does and how to get started.</p><button class="btn" onclick="showWelcome()">📈 About this app</button></div>
+  <div class="card"><h3>Export &amp; backup</h3>
+    <p class="hint">Excel export has 9 sheets: Trades, Income, Monthly, Yearly History, Capital Log, Coverage, By Ticker, Holdings, Realised Gains — opens in Excel, Numbers or Google Sheets (File → Import).</p>
+    <div class="toolbar"><button class="btn pri" onclick="exportExcel()">⬇ Export to Excel (.xlsx)</button><button class="btn" onclick="exportCSV()">⬇ Trades CSV</button></div>
+    <p class="hint">Data is stored in this browser on this device only. Download a backup regularly, and restore it on another device.</p>
+    <div class="toolbar"><button class="btn" onclick="backup()">⬇ Backup (.json)</button><button class="btn" onclick="document.getElementById('fileIn').click()">⬆ Restore / import (.json or exported .xlsx)</button></div>
+    <div class="toolbar"><button class="btn" onclick="loadSample()">Load sample data</button><button class="btn danger" onclick="wipe()">Clear all data</button></div>
+  </div>${capLogCard()}</div>`;
+}
+function bindSettings(){
+  document.getElementById('s_save').onclick=()=>{
+    Object.assign(S.set,{cash:n(s_cash.value),capital:n(s_capital.value),fx:n(s_fx.value)||1,basis:+s_basis.value,alertDays:n(s_alert.value)||7});
+    save();toast('Settings saved');render();
+  };
+}
+
+/* ================= TRADE FORM ================= */
+const $=id=>document.getElementById(id);
+function openOv(id){$(id).classList.add('on')}
+function closeOv(id){$(id).classList.remove('on')}
+function fillStatus(type,cur){
+  const opts=/Stock/.test(type)?(type==='Buy Stock'?['Bought']:['Sold']):STATUS_OPT;
+  $('t_status').innerHTML=opts.map(o=>`<option ${o===cur?'selected':''}>${o}</option>`).join('');
+}
+function formMode(){
+  const type=$('t_type').value, opt=/Put|Call/.test(type), st=$('t_status').value;
+  document.querySelectorAll('.optOnly').forEach(e=>e.style.display=opt?'':'none');
+  $('lStrike').textContent=opt?'Strike price (USD)':'Price per share (USD)';
+  $('lQty').textContent=opt?'No. of contracts (×100 shares)':'No. of shares';
+  const showClose=opt&&st!=='Open';
+  document.querySelectorAll('.closeOnly').forEach(e=>e.style.display=showClose?'':'none');
+  document.querySelector('.buyback').style.display=showClose&&(st==='Closed'||st==='Rolled')?'':'none';
+  preview();
+}
+function readForm(){
+  return {date:$('t_date').value,ticker:$('t_ticker').value.trim().toUpperCase(),company:$('t_company').value.trim(),type:$('t_type').value,status:$('t_status').value,
+    strike:n($('t_strike').value),expiry:$('t_expiry').value,premium:n($('t_premium').value),qty:Math.abs(n($('t_qty').value)),fees:n($('t_fees').value),
+    closeDate:$('t_closeDate').value,closePrice:n($('t_closePrice').value),notes:$('t_notes').value.trim()};
+}
+function preview(){
+  const t=readForm();
+  if(!/Put|Call/.test(t.type)){$('tHint').textContent=t.strike&&t.qty?`Cost ${usd(t.strike*t.qty+t.fees)}`:'';return;}
+  const c=calc(t);
+  $('tPrev').innerHTML=`<div>Premium collected<b>${usd(c.gross-t.fees)}</b></div><div>ROI / day<b>${pct(c.roiDay,3)}</b></div><div>ROI / month<b>${pct(c.roiMth)}</b></div><div>Annual ROI<b>${pct(c.roiYr)}</b></div>`;
+  let hint=`${c.days} day(s) to expiry · ${t.type==='Sell Put'?'Cash to stand by: '+usd(c.capital):t.type==='Sell Call'?'Shares required: '+(100*t.qty):''}`;
+  if(t.type==='Sell Put'&&t.status==='Open'){
+    const cv=coverage(); const already=editId?(S.trades.find(x=>x.id===editId)||{}).status==='Open'&&(S.trades.find(x=>x.id===editId)||{}).type==='Sell Put'?n(S.trades.find(x=>x.id===editId).strike)*100*n(S.trades.find(x=>x.id===editId).qty):0:0;
+    const after=n(S.set.cash)-(cv.committed-already+c.capital);
+    hint+=` · Balance after this trade: <b class="${after<0?'neg':'pos'}">${usd(after)}</b>${after<0?' — NOT fully covered':''}`;
+  }
+  if(t.type==='Sell Call'&&t.status==='Open'){
+    const held=Math.max(0,(ledger().H[t.ticker]||{}).sh||0);
+    const other=S.trades.filter(x=>x.id!==editId&&x.type==='Sell Call'&&x.status==='Open'&&x.ticker===t.ticker).reduce((s,x)=>s+100*n(x.qty),0);
+    const need=other+100*t.qty;
+    hint+=` · You hold ${held} ${t.ticker} shares (${need} needed) <b class="${held>=need?'pos':'neg'}">${held>=need?'covered':'UNCOVERED'}</b>`;
+  }
+  if(c.close) hint+=` · Buy-back cost ${usd(-c.close)} → net ${usd(c.net)}`;
+  $('tHint').innerHTML=hint;
+}
+['t_date','t_type','t_status','t_strike','t_expiry','t_premium','t_qty','t_fees','t_closePrice','t_ticker'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='t_type')fillStatus($('t_type').value);formMode();}));
+$('t_ticker').addEventListener('change',()=>{const tk=$('t_ticker').value.trim().toUpperCase();if(!$('t_company').value){const m=S.trades.find(x=>x.ticker===tk&&x.company);if(m)$('t_company').value=m.company;}});
+function openTrade(id){
+  editId=id||null;
+  const t=id?S.trades.find(x=>x.id===id):{date:today(),ticker:'',company:'',type:'Sell Put',status:'Open',strike:'',expiry:'',premium:'',qty:1,fees:0,closeDate:'',closePrice:'',notes:''};
+  $('tTitle').textContent=id?'Edit '+t.ticker+' '+t.type:'New option / stock entry';
+  ['date','ticker','company','strike','expiry','premium','qty','fees','closeDate','closePrice','notes'].forEach(k=>$('t_'+k).value=t[k]??'');
+  $('t_type').value=t.type;fillStatus(t.type,t.status);
+  $('tDel').style.display=id?'':'none';
+  formMode();openOv('ovTrade');
+}
+function saveTrade(){
+  const t=readForm();
+  if(!t.date||!t.ticker){toast('Date and ticker are required');return;}
+  if(/Put|Call/.test(t.type)&&(!t.expiry||!t.strike)){toast('Strike and expiry are required');return;}
+  if(t.status==='Assigned'&&!t.closeDate)t.closeDate=t.expiry;
+  if(editId){Object.assign(S.trades.find(x=>x.id===editId),t);}
+  else S.trades.push(Object.assign({id:uid(),ts:Date.now()},t));
+  save();closeOv('ovTrade');render();toast('Saved');
+}
+function delTrade(){if(confirm('Delete this entry?')){S.trades=S.trades.filter(x=>x.id!==editId);save();closeOv('ovTrade');render();}}
+
+function openIncome(id){
+  editInc=id||null;
+  const i=id?S.income.find(x=>x.id===id):{date:today(),type:'Dividend',ticker:'',amt:'',notes:''};
+  $('iTitle').textContent=id?'Edit income':'New income';
+  ['date','type','ticker','notes'].forEach(k=>$('i_'+k).value=i[k]??'');$('i_amt').value=i.amt;
+  $('iDel').style.display=id?'':'none';openOv('ovInc');
+}
+function saveIncome(){
+  const i={date:$('i_date').value,type:$('i_type').value,ticker:$('i_ticker').value.trim().toUpperCase(),amt:n($('i_amt').value),notes:$('i_notes').value.trim()};
+  if(!i.date||!i.amt){toast('Date and amount are required');return;}
+  if(editInc)Object.assign(S.income.find(x=>x.id===editInc),i);else S.income.push(Object.assign({id:uid()},i));
+  save();closeOv('ovInc');render();toast('Saved');
+}
+function delIncome(){if(confirm('Delete this income entry?')){S.income=S.income.filter(x=>x.id!==editInc);save();closeOv('ovInc');render();}}
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('on')}));
+
+/* ================= EXPORT / IMPORT ================= */
+function tradeRows(){
+  return S.trades.slice().sort((a,b)=>dnum(a.date)-dnum(b.date)).map(t=>{const c=calc(t),o=isOpt(t);return {
+    'Date':t.date,'Ticker':t.ticker,'Company Name':t.company,'Option Type':t.type,'Strike Price':n(t.strike),'Expiry Date':o?t.expiry:'',
+    'Premium (USD)':o?n(t.premium):'','No of Days to Expiry':o?c.days:'','No of Options Contract':n(t.qty),'Fees':n(t.fees),
+    'Total Premium Collected (USD)':o?+c.net.toFixed(2):'','ROI PER DAY':o&&isFinite(c.roiDay)?+c.roiDay.toFixed(6):'','ROI per MTH':o&&isFinite(c.roiMth)?+c.roiMth.toFixed(6):'',
+    'Annual ROI':o&&isFinite(c.roiYr)?+c.roiYr.toFixed(6):'','Status':t.status,'Close Date':t.closeDate||'','Buy-back Price':t.closePrice||'',
+    'Standby USD if Exercise':o&&t.status==='Open'&&t.type==='Sell Put'?n(t.strike)*100*n(t.qty):'','Notes':t.notes||''}});
+}
+function stamp(){return today()}
+function exportExcel(){
+  if(typeof XLSX==='undefined'){toast('Excel library not loaded (offline?) — exporting CSV instead');exportCSV();return;}
+  const wb=XLSX.utils.book_new();
+  const add=(name,rows,pctCols=[],widths)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{}]);
+    if(rows.length){const hdr=Object.keys(rows[0]);const rng=XLSX.utils.decode_range(ws['!ref']);
+      for(let R=1;R<=rng.e.r;R++)hdr.forEach((h,C)=>{const cell=ws[XLSX.utils.encode_cell({r:R,c:C})];if(cell&&cell.t==='n'){cell.z=pctCols.includes(h)?'0.00%':(/Days|Contract|Shares|Days held/.test(h)?'0':'#,##0.00');}});
+      ws['!cols']=hdr.map(h=>({wch:Math.max(10,h.length+2)}));}
+    XLSX.utils.book_append_sheet(wb,ws,name);};
+  add('Trades',tradeRows(),['ROI PER DAY','ROI per MTH','Annual ROI']);
+  add('Income',S.income.slice().sort((a,b)=>dnum(a.date)-dnum(b.date)).map(i=>({'Date':i.date,'Type':i.type,'Ticker':i.ticker,'Amount (USD)':n(i.amt),'Notes':i.notes})));
+  const fx=n(S.set.fx);
+  add('Monthly',monthSeries().map(r=>({'Month':`${MON[r.m]} ${r.y}`,'Option Premiums (net)':+r.prem.toFixed(2),'Dividends':+r.div.toFixed(2),'Interest':+r.int.toFixed(2),'Capital Gains':+r.cg.toFixed(2),'Other':+r.oth.toFixed(2),'Total USD':+r.total.toFixed(2),'Est. SGD':+(r.total*fx).toFixed(2),'Capital (USD)':r.cap,'ROI on Capital (mth)':r.cap?+(r.total/r.cap).toFixed(6):'','Annualised ROI':r.cap?+(r.total/r.cap*12).toFixed(6):''})),['ROI on Capital (mth)','Annualised ROI']);
+  const hs=history();
+  add('Yearly History',hs.list.map(Y=>({'Year':Y.y,'Months':Y.months,'Option Premiums (net)':+Y.prem.toFixed(2),'Dividends':+Y.div.toFixed(2),'Interest':+Y.int.toFixed(2),'Capital Gains':+Y.cg.toFixed(2),'Other':+Y.oth.toFixed(2),'Total USD':+Y.total.toFixed(2),'Est. SGD':+(Y.total*fx).toFixed(2),'Avg Capital':+Y.avgCap.toFixed(2),'ROI for Year':isFinite(Y.roi)?+Y.roi.toFixed(6):'','Annualised ROI':isFinite(Y.ann)?+Y.ann.toFixed(6):'','Time-weighted Return':isFinite(Y.twr)?+Y.twr.toFixed(6):'','Cumulative USD':+Y.cum.toFixed(2)})).concat([{},{'Year':'Since inception','Months':hs.nM,'Total USD':+hs.total.toFixed(2),'Est. SGD':+(hs.total*fx).toFixed(2),'Avg Capital':+hs.avgCap.toFixed(2),'ROI for Year':isFinite(hs.twrTotal)?+hs.twrTotal.toFixed(6):'','Annualised ROI':isFinite(hs.simpleAnn)?+hs.simpleAnn.toFixed(6):'','Time-weighted Return':isFinite(hs.twrAnn)?+hs.twrAnn.toFixed(6):''}]),['ROI for Year','Annualised ROI','Time-weighted Return']);
+  let run=0;add('Capital Log',S.capLog.map(c=>{run+=n(c.amt);return {'Date':c.date,'Deposit (+) / Withdrawal (-) USD':n(c.amt),'Capital After':run,'Notes':c.notes||''}}));
+  const cv=coverage();
+  add('Coverage',cv.puts.map(x=>({'Ticker':x.t.ticker,'Type':'Sell Put','Strike':n(x.t.strike),'Contracts':n(x.t.qty),'Expiry Date':x.t.expiry,'Amt to Standby (USD)':x.need})).concat(cv.calls.map(c=>({'Ticker':c.tk,'Type':'Sell Call','Strike':'','Contracts':c.need/100,'Expiry Date':c.arr.map(t=>t.expiry).join(', '),'Shares Needed':c.need,'Shares Held':c.held,'Covered':c.ok?'Yes':'NO'}))).concat([{},{'Ticker':'Cash in IBKR','Amt to Standby (USD)':n(S.set.cash)},{'Ticker':'Opt Committed','Amt to Standby (USD)':cv.committed},{'Ticker':'+ Bal / - Shortfall','Amt to Standby (USD)':cv.bal}]));
+  const {H,gains}=ledger(),prem=premiumByTicker();
+  {const sv=TF;TF={from:'',to:'',sel:''};add('By Ticker',tickerStats().sort((a,b)=>b.prem-a.prem).map(x=>{const o={'Ticker':x.tk,'Company':x.company,'Options':x.opts,'Sell Puts':x.puts,'Sell Calls':x.calls,'Assigned':x.assigned,'Open':x.open,'First Trade':x.first,'Last Trade':x.last,'Total Premium (net)':+x.prem.toFixed(2)};Object.keys(x.years).sort().forEach(y=>o['Premium '+y]=+x.years[y].toFixed(2));Object.assign(o,{'Dividends':+x.div.toFixed(2),'Capital Gains':+x.cg.toFixed(2),'Total Income':+x.total.toFixed(2)});return o}));TF=sv;}
+  add('Holdings',[...new Set(Object.keys(H).concat(Object.keys(prem)))].sort().map(tk=>{const h=H[tk]||{sh:0,cost:0,realised:0},p=prem[tk]||0,m=S.tick[tk]||{};return {'Ticker':tk,'Shares':h.sh,'Avg Cost':h.sh>0?+(h.cost/h.sh).toFixed(4):'','Total Nett Cost':h.sh>0?+h.cost.toFixed(2):'','Premiums Collected':+p.toFixed(2),'Effective Cost / Share':h.sh>0?+((h.cost-p)/h.sh).toFixed(4):'','Current Price':m.price||'','Target Price to Sell':m.target||'',...(()=>{const P=position(tk);if(!P||!m.target)return {};const x=planAt(P,n(m.target),P.sellDate);return {'Position Premiums':+P.prem.toFixed(2),'Dividends':+P.div.toFixed(2),'Break-even':+P.breakeven.toFixed(4),'Profit at Target (excl prem)':+x.cap.toFixed(2),'Total Profit at Target':+x.total.toFixed(2),'ROI at Target':+x.roi.toFixed(6),'Annualised ROI at Target':+x.ann.toFixed(6)}})(),'Realised Gains':+h.realised.toFixed(2)}}));
+  add('Realised Gains',gains.map(g=>({'Date':g.date,'Ticker':g.ticker,'How':g.how,'Shares':g.shares,'Avg Cost':+g.avgCost.toFixed(4),'Sold At':g.sellPx,'Gain (USD)':+g.gain.toFixed(2)})));
+  XLSX.writeFile(wb,`Value-Investor-Tracker-${stamp()}.xlsx`);toast('Excel file downloaded');
+}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function exportCSV(){
+  const rows=tradeRows();if(!rows.length){toast('No trades to export');return;}
+  const h=Object.keys(rows[0]);const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  dl(`Options-Trades-${stamp()}.csv`,[h.map(q).join(',')].concat(rows.map(r=>h.map(k=>q(r[k])).join(','))).join('\n'),'text/csv');
+}
+function backup(){dl(`Value-Investor-Tracker-Backup-${stamp()}.json`,JSON.stringify(S,null,1),'application/json');}
+$('fileIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{
+    if(/\.json$/i.test(f.name)){const d=JSON.parse(await f.text());if(!d.trades)throw 0;if(!confirm('Replace all current data with this backup?'))return;S=fix(d);}
+    else{
+      if(typeof XLSX==='undefined'){toast('Excel library not loaded');return;}
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+      const ds=v=>{if(!v)return'';if(v instanceof Date)return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');const s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:s;};
+      const tr=wb.Sheets.Trades||wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(tr,{defval:''});
+      let nt=rows.filter(r=>r['Ticker']&&r['Date']).map(r=>({id:uid(),date:ds(r['Date']),ticker:String(r['Ticker']).toUpperCase(),company:r['Company Name']||'',type:r['Option Type']||'Sell Put',strike:n(String(r['Strike Price']).replace(/[$,]/g,'')),expiry:ds(r['Expiry Date']),premium:n(String(r['Premium (USD)']).replace(/[$,]/g,'')),qty:Math.abs(n(r['No of Options Contract'])),fees:n(r['Fees']),status:r['Status']||'Open',closeDate:ds(r['Close Date']),closePrice:n(r['Buy-back Price']),notes:r['Notes']||''}));
+      nt.forEach(t=>{if(t.type==='Buy Stocks')t.type='Buy Stock';if(t.status==='Bought'&&isOpt(t))t.status='Open';});
+      let ni=wb.Sheets.Income?XLSX.utils.sheet_to_json(wb.Sheets.Income,{defval:''}).filter(r=>r['Date']).map(r=>({id:uid(),date:ds(r['Date']),type:r['Type']||'Other',ticker:r['Ticker']||'',amt:n(r['Amount (USD)']),notes:r['Notes']||''})):[];
+      const nc=wb.Sheets['Capital Log']?XLSX.utils.sheet_to_json(wb.Sheets['Capital Log'],{defval:''}).filter(r=>r['Date']).map(r=>({id:uid(),date:ds(r['Date']),amt:n(r['Deposit (+) / Withdrawal (-) USD']),notes:r['Notes']||''})):[];
+      const rep=confirm(`Found ${nt.length} trades and ${ni.length} income rows.\n\nOK = replace current data\nCancel = add to current data`);
+      if(rep){S.trades=nt;S.income=ni;if(nc.length)S.capLog=nc;}else{S.trades.push(...nt);S.income.push(...ni);S.capLog.push(...nc);S.capLog.sort((a,b)=>dnum(a.date)-dnum(b.date));}
+    }
+    save();render();toast('Imported');
+  }catch(err){toast('Could not read that file');}
+};
+function wipe(){if(confirm('Delete ALL trades, income and settings? Download a backup first if unsure.')){localStorage.removeItem(KEY);S=fix({});render();}}
+
+/* ================= SAMPLE ================= */
+function loadSample(){
+  if((S.trades.length||S.income.length)&&!confirm('Add sample entries to your current data?'))return;
+  const mk=o=>Object.assign({id:uid(),ts:Date.now(),company:'',fees:0,closeDate:'',closePrice:0,notes:'',expiry:'',premium:0},o);
+  const y=new Date().getFullYear(), td=today(), plus=d=>{const x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
+  S.trades.push(
+    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:38,expiry:'2026-06-19',premium:0.88,qty:3,status:'Assigned',closeDate:'2026-06-19'}),
+    mk({date:'2026-06-04',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:39,expiry:'2026-06-19',premium:1.43,qty:3,status:'Assigned',closeDate:'2026-06-19'}),
+    mk({date:'2026-07-14',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Put',strike:43,expiry:'2026-07-17',premium:1.68,qty:1,status:'Assigned',closeDate:'2026-07-17'}),
+    mk({date:'2026-07-14',ticker:'GSL',company:'Global Ship Leasing',type:'Buy Stock',strike:41.96,qty:300,status:'Bought'}),
+    mk({date:'2026-09-17',ticker:'GSL',company:'Global Ship Leasing',type:'Sell Call',strike:45,expiry:'2026-09-19',premium:1.45,qty:10,status:'Assigned',closeDate:'2026-09-18'}),
+    mk({date:'2026-06-05',ticker:'XOP',company:'SPDR S&P Oil & Gas E&P ETF',type:'Sell Put',strike:39.99,expiry:'2026-06-18',premium:0.86,qty:10,status:'Assigned',closeDate:'2026-06-18'}),
+    mk({date:'2026-12-08',ticker:'AMAT',company:'Applied Materials',type:'Sell Put',strike:160,expiry:plus(5),premium:2.10,qty:2,status:'Open'}),
+    mk({date:'2026-12-12',ticker:'CF',company:'CF Industries',type:'Sell Put',strike:85,expiry:plus(12),premium:1.35,qty:3,status:'Open'}),
+    mk({date:'2026-12-15',ticker:'GOOG',company:'Alphabet',type:'Sell Put',strike:170,expiry:plus(26),premium:3.20,qty:1,status:'Open'})
+  );
+  S.income.push({id:uid(),date:'2026-09-02',type:'Dividend',ticker:'GSL',amt:525,notes:'Quarterly dividend'},{id:uid(),date:'2026-11-03',type:'Interest',ticker:'',amt:612.4,notes:'IBKR cash interest'},{id:uid(),date:'2026-12-02',type:'Interest',ticker:'',amt:588.15,notes:'IBKR cash interest'});
+  if(!S.capLog.length)S.capLog.push({id:uid(),date:'2022-01-03',amt:250000,notes:'Initial deposit'},{id:uid(),date:'2024-03-01',amt:100000,notes:'Top-up'},{id:uid(),date:'2026-05-15',amt:50000,notes:'Top-up'});
+  [[2022,0.009],[2023,0.011],[2024,0.012],[2025,0.010]].forEach(([yr,r])=>{for(let m=1;m<=12;m++){const d=`${yr}-${String(m).padStart(2,'0')}-10`;const cap=capitalAt(d);S.income.push({id:uid(),date:d,type:'Other',ticker:'',amt:Math.round(cap*r*(0.7+0.6*((m*7)%5)/4)),notes:'Sample past-year earnings (summary)'});}});
+  if(!S.set.cash)S.set.cash=120000; if(!S.set.capital)S.set.capital=400000;
+  S.tick.XOP=Object.assign({target:45,price:42.10,wantRoi:10},S.tick.XOP||{});
+  save();render();toast('Sample data loaded');
+}
+
+const SIZES=[{v:1,l:'Normal'},{v:1.2,l:'Large (default, +20%)'},{v:1.4,l:'Extra large (+40%)'},{v:1.6,l:'Huge (+60%)'}];
+function applySize(){const z=n(S.set.zoom||1.2);document.documentElement.style.zoom=z;const b=$('sizeBtn');if(b)b.title='Text size: '+(SIZES.find(x=>x.v===z)||{}).l;}
+function setSize(z){S.set.zoom=z;save();applySize();render();toast('Text size: '+(SIZES.find(x=>x.v===z)||{}).l);}
+function cycleSize(){const z=n(S.set.zoom||1.2),i=SIZES.findIndex(x=>x.v===z);setSize(SIZES[(i+1)%SIZES.length].v);}
+/* ===== INSTALL / HOME SCREEN ===== */
+let deferredPrompt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;showInstall();});
+window.addEventListener('appinstalled',()=>{$('installBtn').style.display='none';toast('Added to Home Screen');});
+function showInstall(){if(!isStandalone()&&location.protocol.startsWith('http'))$('installBtn').style.display='';}
+async function installApp(){
+  if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;return;}
+  const ios=isIOS(), inApp=/FBAN|FBAV|Instagram|Line\/|WhatsApp|Telegram|wv\)/i.test(navigator.userAgent);
+  $('installSteps').innerHTML=(inApp?`<div class="alert amber">You opened this inside a chat app. First tap <b>⋯</b> or the share icon and choose <b>Open in ${ios?'Safari':'Chrome'}</b>.</div>`:'')+
+    (ios?`<ol><li>Tap the <b>Share</b> button <svg width="20" height="24" viewBox="0 0 20 24" style="vertical-align:-5px" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15V2M5.5 6.5 10 2l4.5 4.5"/><path d="M6 10H3.5v12h13V10H14"/></svg> at the bottom (or top) of Safari.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. The Value Investor Tracker icon appears on your Home Screen.</li></ol>`
+        :`<ol><li>Tap the <b>⋮</b> menu at the top-right of Chrome.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Tap <b>Install</b> / <b>Add</b>.</li></ol>`)+
+    `<p class="hint">Your data is saved on this phone only. Use Settings &amp; Backup to download a backup now and then.</p>`;
+  openOv('ovInstall');
+}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+showInstall();
+function closeWelcome(sample){S.set.welcomed=1;save();closeOv('ovWelcome');if(sample)loadSample();}
+function showWelcome(){openOv('ovWelcome');}
+if(!S.set.welcomed&&!S.trades.length&&!S.income.length)showWelcome();
+applySize();
+render();
+</script>
+</body>
+</html>
